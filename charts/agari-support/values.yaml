@@ -1,0 +1,123 @@
+# Values for the AGARI support chart.
+#
+# The site is the static support form (agari-frontend/../agari-support) plus
+# server.js, which serves it and implements POST /api/support/requests: every
+# completed form is e-mailed to the support mailbox. Mail behaves exactly like
+# the platform's (see agari-platform/config/settings/base.py):
+#
+#   secret.sendgridApiKey set -> SendGrid's SMTP relay (smtp.sendgrid.net:587,
+#                                username "apikey")
+#   otherwise                 -> the SMTP relay in config.email below
+#                                (Mailpit in the local stack)
+#   neither                   -> the request is logged only (console backend)
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: localhost/agari-support
+  tag: local
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+replicaCount: 1
+
+# Port server.js listens on (PORT in the container).
+port: 3001
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  host: agari-support.localhost
+  path: /
+  pathType: Prefix
+  tls: []
+  # Extra hosts serving the same site.
+  extraHosts: []
+
+# --- runtime configuration (plain env vars for server.js) --------------------
+config:
+  email:
+    # Support mailbox the requests are delivered to, and the sender identity.
+    supportTo: agari-support@agari.localhost
+    defaultFrom: no-reply@agari.localhost
+    # SMTP relay used when secret.sendgridApiKey is NOT set. Empty -> console
+    # backend (requests are logged, nothing is sent).
+    host: ""
+    port: 1025
+    username: ""
+    useTls: false
+    useSsl: false
+
+# --- secrets ----------------------------------------------------------------
+# Values here feed the chart's Secret unless `existingSecret` is set.
+secret:
+  existingSecret: ""
+  # SendGrid API key: when set, mail switches to SendGrid's SMTP relay -
+  # identical to agari-platform's `secret.sendgridApiKey`.
+  #
+  # NEVER commit a real key. Supply it from an untracked values file
+  # (`helm ... -f values/<env>.yaml -f <secrets file>`, the same pattern
+  # values/staging.yaml documents) or set `existingSecret` to a Secret you
+  # manage yourself (it must then contain `sendgridApiKey` and optionally
+  # `emailPassword`).
+  sendgridApiKey: ""
+  # Password of the SMTP relay in config.email.host (secret key emailPassword).
+  emailPassword: ""
+
+# Rollouts of a form server can overlap for a moment; keep one release running.
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: "500m"
+    memory: 256Mi
+
+# /healthz is answered by server.js; readiness gates on it, liveness only
+# checks the socket so a slow SMTP relay cannot restart the pod.
+readinessProbe:
+  enabled: true
+  path: /healthz
+  initialDelaySeconds: 3
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 6
+livenessProbe:
+  enabled: true
+  initialDelaySeconds: 15
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 6
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+  capabilities:
+    drop:
+      - ALL
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

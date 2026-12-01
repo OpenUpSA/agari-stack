@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agari-support
+description: AGARI support form - static site plus the /api/support/requests helpdesk endpoint that mails through SendGrid
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

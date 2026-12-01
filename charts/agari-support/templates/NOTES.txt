@@ -1,0 +1,21 @@
+{{ .Chart.Name }} {{ .Chart.Version }} installed as {{ include "agari-support.fullname" . }}.
+
+{{ if .Values.ingress.enabled -}}
+Open {{ .Values.ingress.host }} through the cluster's ingress
+{{- with .Values.ingress.tls }} (TLS){{ end }}.
+The form posts to {{ .Values.ingress.host }}{{ .Values.ingress.path }}api/support/requests.
+{{- else -}}
+Ingress is disabled: reach the site with
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "agari-support.fullname" . }} 3001:{{ .Values.service.port }}
+{{- end }}
+
+Mail backend:
+{{- if .Values.secret.sendgridApiKey }}
+  SendGrid SMTP relay (smtp.sendgrid.net:587) - requests go to {{ .Values.config.email.supportTo }}.
+{{- else if .Values.config.email.host }}
+  SMTP relay {{ .Values.config.email.host }}:{{ .Values.config.email.port }} - requests go to {{ .Values.config.email.supportTo }}.
+{{- else }}
+  console backend: no SENDGRID_API_KEY and no config.email.host, so requests are
+  only written to the pod log. Set secret.sendgridApiKey (untracked values file!)
+  or config.email.host to actually deliver mail.
+{{- end }}

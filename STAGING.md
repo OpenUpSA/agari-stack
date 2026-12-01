@@ -40,6 +40,16 @@ kubectl -n agari-staging-v2 get pods
 To see which image is running, use `helm -n agari-staging-v2 get values agari | grep ' tag:'`.
 A new frontend image works the same way, with `--set agari-frontend.image.tag=<tag>`.
 
+The support site (`agari-support`) ships with the same chart but is disabled in
+`values/staging.yaml` until it has a published image. To turn it on: enable it
+there, point `agari-support.image.*` at the pushed image and set
+`agari-support.ingress.host` to the public hostname you want (e.g.
+`support-v2-staging.openup.org.za`), and supply its SendGrid key as
+`agari-support.secret.sendgridApiKey` **in the untracked secrets file** above —
+never in `values/staging.yaml`. With no key set, requests are delivered via the
+configured SMTP relay or only logged; `kubectl -n agari-staging-v2
+logs deploy/agari-support` shows which mode is active.
+
 ### Changing config
 
 Settings live in `values/staging.yaml` and the secrets file

@@ -7,6 +7,9 @@ cluster backed by **rootless podman**.
 Nothing outside this folder is modified: `../agari-platform` and
 `../agari-frontend` are consumed as they are on disk (the SPA source is patched
 inside the image build context only — see [Frontend](#frontend) below).
+`../agari-support` ships one addition of its own — `server.js`, which serves the
+form and its `/api/support/requests` submission endpoint (see the chart table
+below).
 
 The same charts also run staging on the SANBI cluster, using `values/staging.yaml`.
 For how to deploy there, see **[STAGING.md](STAGING.md)**.
@@ -29,7 +32,8 @@ point at the upstream staging deployment and are simply not exercised.
 | `charts/mailpit` | `deploy/agari-mailpit` | `docker.io/axllent/mailpit:v1.31.4` | mail catcher (SMTP + web inbox) that collects everything the platform mails — sign-in links, invitations |
 | `charts/agari-platform` | `deploy/agari-platform-web` (gunicorn), `deploy/agari-platform-worker` (`manage.py agari_worker`), Job `agari-platform-migrate-<revision>` | `localhost/agari-platform:local` (built from `../agari-platform`) | the API, the background worker and the migrations/bootstrap |
 | `charts/agari-frontend` | `deploy/agari-frontend` | `localhost/agari-frontend:local` (built from `../agari-frontend`) | the SPA, server-rendered by bun |
-| `charts/agari-stack` | — | — | umbrella chart that wires the six above together |
+| `charts/agari-support` | `deploy/agari-support` | `localhost/agari-support:local` (built from `../agari-support`) | the support form and its `/api/support/requests` endpoint, which e-mails every request — through SendGrid when `secret.sendgridApiKey` is set |
+| `charts/agari-stack` | — | — | umbrella chart that wires the seven above together |
 
 The platform runs `config.settings.dev`, its worker listens on the
 `default,submissions,search` queues, and the cluster has no TLS, one replica per
@@ -57,9 +61,9 @@ recipe.**
 cd agari-stack
 
 scripts/cluster-up.sh      # podman API + patched k3s node image + the k3d cluster
-scripts/images-build.sh    # build agari-platform and agari-frontend, import them
+scripts/images-build.sh    # build the platform, the SPA and the support site, import them
 scripts/deploy.sh          # helm upgrade --install --wait (migrations included)
-scripts/verify.sh          # 28 checks, all through the ingress
+scripts/verify.sh          # every check, all through the ingress
 ```
 
 `scripts/cluster-down.sh` deletes the cluster; `--stop-runtime` also stops the
@@ -73,6 +77,7 @@ first if you want to keep them.
 | URL | What |
 | --- | --- |
 | <http://agari.localhost:8080/> | the SPA |
+| <http://agari-support.localhost:8080/> | the support form (`POST /api/support/requests` e-mails each request) |
 | <http://api.agari.localhost:8080/> | the API (`/docs/` swagger, `/admin/` Django admin) |
 | <http://api.agari.localhost:8080/info/health> | API health |
 | <http://minio.agari.localhost:8080/> | MinIO S3 API (presigned upload/download URLs point here) |

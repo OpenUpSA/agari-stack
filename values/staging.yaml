@@ -44,6 +44,14 @@ mailpit:
   ingress:
     enabled: false
 
+# The support site ships with the chart but is off here until it has a published
+# image and a hostname. To turn it on: build/push the image, set
+# agari-support.image.repository/tag, agari-support.ingress.host (e.g.
+# support-v2-staging.openup.org.za) and agari-support.secret.sendgridApiKey
+# (untracked secrets file - never this file), then set `enabled: true`.
+agari-support:
+  enabled: false
+
 agari-platform:
   image:
     repository: ghcr.io/openupsa/agari-platform

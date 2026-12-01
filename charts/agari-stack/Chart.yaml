@@ -1,6 +1,6 @@
 apiVersion: v2
 name: agari-stack
-description: The AGARI stack for a local cluster - platform, worker, database, object storage, search, mail catcher and SPA
+description: The AGARI stack for a local cluster - platform, worker, database, object storage, search, mail catcher, SPA and support form
 type: application
 version: 0.1.0
 appVersion: "2.0.0"
@@ -29,3 +29,7 @@ dependencies:
     version: 0.1.0
     repository: file://../agari-frontend
     condition: agari-frontend.enabled
+  - name: agari-support
+    version: 0.1.0
+    repository: file://../agari-support
+    condition: agari-support.enabled

@@ -22,6 +22,7 @@ K3S_IMAGE="${K3S_IMAGE:-localhost/agari-k3s:${K3S_VERSION}-patched}"
 
 PLATFORM_IMAGE="${PLATFORM_IMAGE:-localhost/agari-platform:local}"
 FRONTEND_IMAGE="${FRONTEND_IMAGE:-localhost/agari-frontend:local}"
+SUPPORT_IMAGE="${SUPPORT_IMAGE:-localhost/agari-support:local}"
 
 API_HOST="${API_HOST:-api.agari.localhost}"
 SPA_HOST="${SPA_HOST:-agari.localhost}"

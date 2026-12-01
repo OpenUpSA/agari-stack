@@ -59,7 +59,7 @@ check_http() {
 section "workloads (namespace ${NAMESPACE})"
 for workload in deploy/agari-postgres deploy/agari-minio deploy/agari-elasticsearch \
   deploy/agari-platform-web deploy/agari-platform-worker deploy/agari-frontend \
-  deploy/agari-mailpit; do
+  deploy/agari-support deploy/agari-mailpit; do
   # Mailpit is optional (mailpit.enabled), so it is only reported on when the
   # chart is installed.
   if ! kubectl -n "${NAMESPACE}" get "${workload}" >/dev/null 2>&1; then

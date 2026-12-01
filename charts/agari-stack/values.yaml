@@ -136,3 +136,30 @@ agari-frontend:
   env:
     # staging|production: which baked-in service URL set the SSR server picks.
     agariEnv: staging
+
+# --- the support form -------------------------------------------------------
+agari-support:
+  enabled: true
+  fullnameOverride: agari-support
+  image:
+    repository: localhost/agari-support
+    tag: local
+  ingress:
+    host: agari-support.localhost
+  config:
+    email:
+      # Every completed form is e-mailed to this mailbox. Local default is the
+      # bundled Mailpit (like the platform's), so it is readable at
+      # http://mailpit.agari.localhost:8080; a real SendGrid key set from an
+      # untracked values file switches the mailer to SendGrid's relay instead
+      # (see charts/agari-support/values.yaml - never commit a key).
+      supportTo: agari-support@agari.localhost
+      defaultFrom: no-reply@agari.localhost
+      host: agari-mailpit
+      port: 1025
+      useTls: false
+      useSsl: false
+  secret:
+    # Supply real SendGrid credentials via `-f <secrets file>` (untracked) or
+    # secret.existingSecret - never in a committed file.
+    sendgridApiKey: ""

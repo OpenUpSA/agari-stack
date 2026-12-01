@@ -7,8 +7,8 @@
 #   scripts/deploy.sh --atomic                         roll back a failed release
 #
 # Everything is one Helm release: the umbrella chart in charts/agari-stack pulls
-# in postgres, minio, elasticsearch, mailpit, agari-platform and agari-frontend,
-# and values/k3d.yaml adds the local administrator. Migrations, sync_roles and
+# in postgres, minio, elasticsearch, mailpit, agari-platform, agari-frontend and
+# agari-support, and values/k3d.yaml adds the local administrator. Migrations, sync_roles and
 # bootstrap_admin run in a Job that is created together with the rest of the
 # release (not as a hook, which would deadlock against `--wait`); the web and
 # worker pods wait for it in an init container, so this returns once the
