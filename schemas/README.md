@@ -5,7 +5,7 @@ originated in move or change.
 
 | File(s) | Origin | Status |
 | --- | --- | --- |
-| `cholera.json`, `klebsiella.json`, `malariaHuman.json`, `malariaVector.json`, `mpox.json`, `sarscov.json` | `agari-datagen/schemas/` | The per-pathogen TSV column schemas. A TSV validated against one of these becomes `isolate_data`, whose keys are flattened into the top level of the search document. |
+| `cholera.json`, `ecoli.json`, `klebsiella.json`, `malariaHuman.json`, `malariaVector.json`, `mpox.json`, `sarscov.json` | `agari-datagen/schemas/` | The per-pathogen TSV column schemas. A TSV validated against one of these becomes `isolate_data`, whose keys are flattened into the top level of the search document. |
 
 The only mapping is `charts/elasticsearch/configs/agari-index-mapping.json` -
 **the index body pulled from the server** (mappings *and* settings,
