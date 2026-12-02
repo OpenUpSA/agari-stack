@@ -77,6 +77,11 @@ spec:
                 echo "migrate failed, retrying in 5s"
                 sleep 5
               done
+
+              # Idempotent: pathogens + submission schemas from the schemas
+              # that ship with the image, plus the isolate search index — a
+              # migrated database is a usable system with no fixture seed.
+              python manage.py load_system
               {{- if .Values.migrations.syncRoles }}
 
               # Idempotent: brings the RBAC groups in line with the registry.

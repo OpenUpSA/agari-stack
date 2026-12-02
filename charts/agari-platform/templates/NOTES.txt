@@ -17,7 +17,7 @@ Ingress is disabled: reach the API with
 Components
   web       gunicorn, {{ .Values.web.replicaCount }} replica(s)
   worker    {{ .Values.worker.replicaCount }} replica(s) of `manage.py agari_worker`{{ if .Values.worker.queues }} (queues: {{ .Values.worker.queues }}){{ end }}
-  migrate   {{ if .Values.migrations.enabled }}Job {{ $fullname }}-migrate-<revision>: migrate, sync_roles{{ if .Values.bootstrap.adminEmail }}, bootstrap_admin{{ end }}
+  migrate   {{ if .Values.migrations.enabled }}Job {{ $fullname }}-migrate-<revision>: migrate, load_system, sync_roles{{ if .Values.bootstrap.adminEmail }}, bootstrap_admin{{ end }}
             (created with the release; web and worker wait for it){{ else }}disabled{{ end }}
   database  {{ .Values.config.database.user }}@{{ include "agari-platform.databaseHost" . }}:{{ .Values.config.database.port }}/{{ .Values.config.database.name }}
   storage   s3://{{ .Values.config.objectStorage.bucket }} on {{ .Values.config.objectStorage.endpoint }}
