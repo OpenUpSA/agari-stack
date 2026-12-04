@@ -100,33 +100,27 @@ check_http "GET /.well-known/openid-configuration" "${API_HOST}" "/.well-known/o
 # rather than for the word "Django" (which it never renders).
 check_http "GET /admin/login/ (admin)" "${API_HOST}" "/admin/login/" 'id="id_username"' || true
 
-# The SPA authenticates with client_credentials against the platform's Keycloak
-# compatibility layer, using the client id and secret baked into its source.
-# A token is not enough on its own: the SPA reads GET /info/whoami with it, so
-# that call has to resolve too or the browser ends up on "Token contained no
-# recognizable user identification".
-section "OIDC compatibility (client_credentials as the SPA sends it)"
+# The SPA used to sign in as a service account (client_credentials with the
+# client id and secret baked into its source) and read sign-in links out of API
+# responses, which let anyone sign in as anyone. The platform refuses that now:
+# the login screen calls POST /users/sign-in-link, which only emails the link.
+section "sign-in surface"
 TOKEN_JSON="$(curl -sS --max-time 20 -H "Host: ${API_HOST}" \
-  -d "grant_type=client_credentials&client_id=${DMS_CLIENT_ID}&client_secret=${DMS_CLIENT_SECRET}" \
+  -d "grant_type=client_credentials&client_id=${DMS_CLIENT_ID}&client_secret=${LEGACY_SPA_SECRET}" \
   "http://127.0.0.1:${HTTP_PORT}/protocol/openid-connect/token" 2>/dev/null || true)"
 if printf '%s' "${TOKEN_JSON}" | grep -q 'access_token'; then
-  pass "POST /protocol/openid-connect/token returned a token"
-  [ "${VERBOSE}" = 1 ] && printf '  %s\n' "${TOKEN_JSON:0:120}..."
-  ACCESS_TOKEN="$(printf '%s' "${TOKEN_JSON}" | sed -n 's/.*"access_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-  WHOAMI="$(curl -sS --max-time 20 -w '\n%{http_code}' -H "Host: ${API_HOST}" \
-    -H "Authorization: Bearer ${ACCESS_TOKEN}" \
-    "http://127.0.0.1:${HTTP_PORT}/info/whoami" 2>/dev/null || true)"
-  WHOAMI_CODE="${WHOAMI##*$'\n'}"
-  WHOAMI_BODY="${WHOAMI%$'\n'*}"
-  if [ "${WHOAMI_CODE}" = "200" ] && printf '%s' "${WHOAMI_BODY}" | grep -q '"is_authenticated":true'; then
-    pass "the token resolves to a user (GET /info/whoami)"
-  else
-    fail "the token does not resolve to a user (HTTP ${WHOAMI_CODE}) - it carries no usable subject, so SimpleJWT rejects it"
-    [ "${VERBOSE}" = 1 ] && printf '  %s\n' "${WHOAMI_BODY:0:300}"
-  fi
+  fail "client_credentials as the old SPA sent it still returns a token - the platform is older than POST /users/sign-in-link, or KEYCLOAK_CLIENT_CREDENTIALS_ENABLED is on"
 else
-  soft_fail "no token - the platform did not accept client_id=dms (see agari-platform.secret.keycloakClientSecrets)"
-  [ "${VERBOSE}" = 1 ] && printf '  %s\n' "${TOKEN_JSON:0:300}"
+  pass "client_credentials with the SPA's public client id is refused"
+fi
+[ "${VERBOSE}" = 1 ] && printf '  %s\n' "${TOKEN_JSON:0:200}"
+UNKNOWN_CODE="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -X POST -H "Host: ${API_HOST}" \
+  -H 'Content-Type: application/json' -d '{"email":"nobody-verify@agari.invalid"}' \
+  "http://127.0.0.1:${HTTP_PORT}/users/sign-in-link" 2>/dev/null || true)"
+if [ "${UNKNOWN_CODE}" = "404" ]; then
+  pass "POST /users/sign-in-link answers 404 for an unknown address (no account is created)"
+else
+  fail "POST /users/sign-in-link answered HTTP ${UNKNOWN_CODE} for an unknown address (expected 404)"
 fi
 
 section "storage"
@@ -166,77 +160,66 @@ else
   fi
 
   # The round trip a user makes: ask for a sign-in link, read it out of Mailpit
-  # and exchange the code for a token. Needs an administrator, because minting a
-  # link for someone else requires the create_user permission.
-  ADMIN_TOKEN="$(curl -sS --max-time 20 -H "Host: ${API_HOST}" \
-    -d "grant_type=password&client_id=${DMS_CLIENT_ID}&client_secret=${DMS_CLIENT_SECRET}&username=${ADMIN_EMAIL}&password=${ADMIN_PASSWORD}" \
-    "http://127.0.0.1:${HTTP_PORT}/protocol/openid-connect/token" 2>/dev/null |
-    sed -n 's/.*"access_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-  if [ -z "${ADMIN_TOKEN}" ]; then
-    soft_fail "${ADMIN_EMAIL} did not sign in - set ADMIN_EMAIL/ADMIN_PASSWORD to run the magic-link round trip"
-  else
-    BEFORE_ID="$(ingress_curl "${MAILPIT_HOST}" "/api/v1/message/latest" 2>/dev/null |
-      sed -n 's/.*"ID":"\([^"]*\)".*/\1/p' | head -n 1)"
-    # redirect_uri has to be the SPA origin, not a deeper path: the link is built
-    # as "<redirect_uri>?userid=..&code=..", and only the route at the root
-    # renders the callback that exchanges the code. This is what the SPA itself
-    # sends (window.location.origin in services/authService.ts).
-    LINK_JSON="$(curl -sS --max-time 20 -X POST -H "Host: ${API_HOST}" \
-      -H "Authorization: Bearer ${ADMIN_TOKEN}" -H 'Content-Type: application/json' \
-      -d "{\"email\":\"${ADMIN_EMAIL}\",\"redirect_uri\":\"${SPA_ORIGIN}\",\"send_email\":true}" \
-      "http://127.0.0.1:${HTTP_PORT}/users/" 2>/dev/null || true)"
-    if printf '%s' "${LINK_JSON}" | grep -q '"link"'; then
-      pass "POST /users/ minted a sign-in link for ${ADMIN_EMAIL}"
-      MESSAGE=""
-      for _ in $(seq 1 20); do
-        MESSAGE="$(ingress_curl "${MAILPIT_HOST}" "/api/v1/message/latest" 2>/dev/null || true)"
-        MESSAGE_ID="$(printf '%s' "${MESSAGE}" | sed -n 's/.*"ID":"\([^"]*\)".*/\1/p' | head -n 1)"
-        if [ -n "${MESSAGE_ID}" ] && [ "${MESSAGE_ID}" != "${BEFORE_ID}" ] &&
-          printf '%s' "${MESSAGE}" | grep -q "Your AGARI sign-in link"; then
-          break
-        fi
-        sleep 0.5
-      done
-      if printf '%s' "${MESSAGE}" | grep -q "Your AGARI sign-in link"; then
-        pass "the mail is readable in Mailpit (GET /api/v1/message/latest)"
-        # A link that points anywhere but the root drops the user on the login
-        # form with the code still in the address bar.
-        if printf '%s' "${MESSAGE}" | grep -qE "${SPA_ORIGIN}\?userid=|${SPA_ORIGIN}/\?userid="; then
-          pass "the mailed link opens the SPA root, where the callback runs"
-        else
-          fail "the mailed link does not point at ${SPA_ORIGIN}/?userid=.. - the SPA only exchanges the code at the root route"
-        fi
-        CODE="$(printf '%s' "${MESSAGE}" | sed -n 's/.*code=\([A-Za-z0-9_-]*\).*/\1/p' | head -n 1)"
-        [ -n "${CODE}" ] || CODE="$(printf '%s' "${LINK_JSON}" |
-          sed -n 's/.*code=\([A-Za-z0-9_-]*\).*/\1/p' | head -n 1)"
-        SIGNIN_JSON="$(curl -sS --max-time 20 -H "Host: ${API_HOST}" \
-          -d "grant_type=authorization_code&client_id=${DMS_CLIENT_ID}&code=${CODE}" \
-          "http://127.0.0.1:${HTTP_PORT}/protocol/openid-connect/token" 2>/dev/null || true)"
-        ACCESS_TOKEN="$(printf '%s' "${SIGNIN_JSON}" |
-          sed -n 's/.*"access_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-        WHOAMI_CODE="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -H "Host: ${API_HOST}" \
-          -H "Authorization: Bearer ${ACCESS_TOKEN}" \
-          "http://127.0.0.1:${HTTP_PORT}/info/whoami" 2>/dev/null || true)"
-        if [ -n "${ACCESS_TOKEN}" ] && [ "${WHOAMI_CODE}" = "200" ]; then
-          pass "the link from the mail signs a user in (authorization_code -> GET /info/whoami)"
-        else
-          fail "the mailed code did not sign a user in${CODE:+ (code ${CODE})} - see scripts/verify.sh --verbose"
-          [ "${VERBOSE}" = 1 ] && printf '  %s\n' "${SIGNIN_JSON:0:300}"
-        fi
-        # Keep the inbox showing what was actually requested by hand. Mailpit
-        # only accepts deletions in bulk, and by explicit id: DELETE on a single
-        # message answers 405.
-        [ -n "${MESSAGE_ID}" ] &&
-          ingress_curl "${MAILPIT_HOST}" "/api/v1/messages" -X DELETE \
-            -H 'Content-Type: application/json' \
-            -d "{\"IDs\":[\"${MESSAGE_ID}\"]}" >/dev/null 2>&1 || true
-      else
-        fail "no sign-in mail arrived in Mailpit - check 'kubectl -n ${NAMESPACE} logs deploy/agari-platform-web | tail'"
+  # and exchange the code for a token. This is the login screen's own request,
+  # so it needs no credentials - and its answer must never carry the link.
+  BEFORE_ID="$(ingress_curl "${MAILPIT_HOST}" "/api/v1/message/latest" 2>/dev/null |
+    sed -n 's/.*"ID":"\([^"]*\)".*/\1/p' | head -n 1)"
+  LINK_JSON="$(curl -sS --max-time 20 -X POST -H "Host: ${API_HOST}" \
+    -H 'Content-Type: application/json' \
+    -d "{\"email\":\"${ADMIN_EMAIL}\"}" \
+    "http://127.0.0.1:${HTTP_PORT}/users/sign-in-link" 2>/dev/null || true)"
+  if printf '%s' "${LINK_JSON}" | grep -qE '"link"|token=|code='; then
+    fail "POST /users/sign-in-link returned the link itself - whoever asks could sign in as ${ADMIN_EMAIL}"
+  fi
+  if printf '%s' "${LINK_JSON}" | grep -q 'Magic link sent'; then
+    pass "POST /users/sign-in-link mailed a sign-in link to ${ADMIN_EMAIL}"
+    MESSAGE=""
+    for _ in $(seq 1 20); do
+      MESSAGE="$(ingress_curl "${MAILPIT_HOST}" "/api/v1/message/latest" 2>/dev/null || true)"
+      MESSAGE_ID="$(printf '%s' "${MESSAGE}" | sed -n 's/.*"ID":"\([^"]*\)".*/\1/p' | head -n 1)"
+      if [ -n "${MESSAGE_ID}" ] && [ "${MESSAGE_ID}" != "${BEFORE_ID}" ] &&
+        printf '%s' "${MESSAGE}" | grep -q "Your AGARI sign-in link"; then
+        break
       fi
+      sleep 0.5
+    done
+    if printf '%s' "${MESSAGE}" | grep -q "Your AGARI sign-in link"; then
+      pass "the mail is readable in Mailpit (GET /api/v1/message/latest)"
+      # A link that points anywhere but the root drops the user on the login
+      # form with the code still in the address bar.
+      if printf '%s' "${MESSAGE}" | grep -qE "${SPA_ORIGIN}\?userid=|${SPA_ORIGIN}/\?userid="; then
+        pass "the mailed link opens the SPA root, where the callback runs"
+      else
+        fail "the mailed link does not point at ${SPA_ORIGIN}/?userid=.. - the SPA only exchanges the code at the root route"
+      fi
+      CODE="$(printf '%s' "${MESSAGE}" | sed -n 's/.*code=\([A-Za-z0-9_-]*\).*/\1/p' | head -n 1)"
+      SIGNIN_JSON="$(curl -sS --max-time 20 -H "Host: ${API_HOST}" \
+        -d "grant_type=authorization_code&client_id=${DMS_CLIENT_ID}&code=${CODE}" \
+        "http://127.0.0.1:${HTTP_PORT}/protocol/openid-connect/token" 2>/dev/null || true)"
+      ACCESS_TOKEN="$(printf '%s' "${SIGNIN_JSON}" |
+        sed -n 's/.*"access_token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+      WHOAMI_CODE="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -H "Host: ${API_HOST}" \
+        -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+        "http://127.0.0.1:${HTTP_PORT}/info/whoami" 2>/dev/null || true)"
+      if [ -n "${ACCESS_TOKEN}" ] && [ "${WHOAMI_CODE}" = "200" ]; then
+        pass "the link from the mail signs a user in (authorization_code -> GET /info/whoami)"
+      else
+        fail "the mailed code did not sign a user in${CODE:+ (code ${CODE})} - see scripts/verify.sh --verbose"
+        [ "${VERBOSE}" = 1 ] && printf '  %s\n' "${SIGNIN_JSON:0:300}"
+      fi
+      # Keep the inbox showing what was actually requested by hand. Mailpit
+      # only accepts deletions in bulk, and by explicit id: DELETE on a single
+      # message answers 405.
+      [ -n "${MESSAGE_ID}" ] &&
+        ingress_curl "${MAILPIT_HOST}" "/api/v1/messages" -X DELETE \
+          -H 'Content-Type: application/json' \
+          -d "{\"IDs\":[\"${MESSAGE_ID}\"]}" >/dev/null 2>&1 || true
     else
-      fail "POST /users/ did not mint a link for ${ADMIN_EMAIL}"
-      [ "${VERBOSE}" = 1 ] && printf '  %s\n' "${LINK_JSON:0:300}"
+      fail "no sign-in mail arrived in Mailpit - check 'kubectl -n ${NAMESPACE} logs deploy/agari-platform-web | tail'"
     fi
+  else
+    fail "POST /users/sign-in-link did not mail a link to ${ADMIN_EMAIL} (does the account exist? see bootstrap.adminEmail)"
+    [ "${VERBOSE}" = 1 ] && printf '  %s\n' "${LINK_JSON:0:300}"
   fi
 fi
 

@@ -104,12 +104,12 @@ agari-platform:
     databasePassword: agari
     objectStorageAccessKey: agari
     objectStorageSecretKey: agari12345
-    # The SPA authenticates with client_credentials as `dms` using a secret that
-    # is hardcoded in its own source (src/services/authService.ts). The platform
-    # has to accept that pair, or the "invite user" flows break. Local/dev only.
+    # No machine clients: the SPA is a public client and signs users in with
+    # emailed links only. client_credentials stays off on the platform unless
+    # KEYCLOAK_CLIENT_CREDENTIALS_ENABLED is set (via config.extraConfig), and
+    # then only for a client listed here with its own secret.
     keycloakClientSecret: ""
-    keycloakClientSecrets:
-      dms: VDyLEjGR3xDQvoQlrHq5AB6OwbW0Refc
+    keycloakClientSecrets: {}
   migrations:
     enabled: true
     syncRoles: true
