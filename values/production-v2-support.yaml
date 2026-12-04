@@ -1,0 +1,35 @@
+# AGARI support site, production (namespace production-v2). Installed on its own
+# with the agari-support chart, not the agari-stack umbrella:
+#
+#   helm upgrade --install agari-support charts/agari-support -n production-v2 \
+#     -f values/production-v2-support.yaml --wait --timeout 10m
+#
+# The SendGrid key lives in the Secret `agari-support-secrets` (key
+# sendgridApiKey), created by hand in the namespace - never in this file.
+fullnameOverride: agari-support
+
+image:
+  repository: ghcr.io/openupsa/agari-support
+  tag: "v2-223ce71"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: ghcr-pull
+
+ingress:
+  className: private
+  host: support.agari.openup.org.za
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-agari2
+  tls:
+    - hosts: [support.agari.openup.org.za]
+      secretName: support-agari-tls-cert
+
+config:
+  email:
+    supportTo: webapps+agaridev@openup.org.za
+    defaultFrom: webapps+agaridev@openup.org.za
+    host: ""
+
+secret:
+  existingSecret: agari-support-secrets
