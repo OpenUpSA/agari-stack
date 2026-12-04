@@ -97,10 +97,9 @@ All of them live in `charts/agari-stack/values.yaml` and `values/k3d.yaml`.
 
 The SPA's OIDC client id is `dms`. It is public and needs no secret: the login
 screen calls `POST /users/sign-in-link`, which only ever *emails* the link.
-`client_credentials` (signing in as a service account) is refused unless
-`KEYCLOAK_CLIENT_CREDENTIALS_ENABLED` is set, because the old flow (a service
-account token, then a link read straight out of the API response) let anyone
-sign in as anyone.
+The platform has no machine accounts, so machine sign-in is refused. The old
+flow (a machine token, then a link read straight out of the API response) let
+anyone sign in as anyone.
 
 ### Try it
 
@@ -427,7 +426,7 @@ host name — and exits non-zero on failure:
   the newest migration Job complete;
 * `/info/health`, `/docs/`, `/.well-known/openid-configuration`, the admin login
   form;
-* the sign-in surface: `client_credentials` with the SPA's public client id is
+* the sign-in surface: machine sign-in with the SPA's public client id is
   refused, and `POST /users/sign-in-link` answers 404 for an unknown address;
 * Mailpit answering, the platform's `EMAIL_*` configuration pointing at it, and
   the **whole magic-link round trip**: request a link for the administrator the
@@ -463,7 +462,7 @@ kubectl -n agari logs -f deploy/agari-platform-worker
 | `*.localhost` does not resolve | add the six host names to `/etc/hosts` |
 | login link never arrives | Mailpit is installed but the platform is not pointed at it, or the address has no account (the platform only mails users it knows). `kubectl -n agari get configmap agari-platform -o jsonpath='{.data.EMAIL_HOST}'` should print `agari-mailpit`; the inbox is <http://mailpit.agari.localhost:8080/> |
 | clicking the mailed link leaves you on the login form | the link was built from a `redirect_uri` with a path (`/login`); it has to be the SPA origin, because only `/` exchanges `code=`. `verify.sh` asserts the mailed link targets the origin |
-| the login screen says "No account found" for a real user, or `POST /users/sign-in-link` answers 404 for everyone | the SPA image predates `POST /users/sign-in-link` support or the platform does: rebuild both. The SPA uses the new endpoint only when its folio and keycloak URLs are the same origin (the image build's rewrite) |
+| the login screen says "No account found" for a real user, or `POST /users/sign-in-link` answers 404 for everyone | the SPA image predates `POST /users/sign-in-link` support or the platform does: rebuild both. The SPA uses the new endpoint only when both of its API URLs are the platform origin (the image build's rewrite) |
 | the SPA has no user after a magic link | the link must carry `code=` and open the SPA root; `verify.sh` checks both |
 | re-install complains about an existing resource | a previous release left it behind: `helm uninstall agari -n agari` and delete leftover PVCs/Jobs |
 

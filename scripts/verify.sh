@@ -100,8 +100,8 @@ check_http "GET /.well-known/openid-configuration" "${API_HOST}" "/.well-known/o
 # rather than for the word "Django" (which it never renders).
 check_http "GET /admin/login/ (admin)" "${API_HOST}" "/admin/login/" 'id="id_username"' || true
 
-# The SPA used to sign in as a service account (client_credentials with the
-# client id and secret baked into its source) and read sign-in links out of API
+# The SPA used to sign in as a machine account (with the client id and secret
+# baked into its source) and read sign-in links out of API
 # responses, which let anyone sign in as anyone. The platform refuses that now:
 # the login screen calls POST /users/sign-in-link, which only emails the link.
 section "sign-in surface"
@@ -109,9 +109,9 @@ TOKEN_JSON="$(curl -sS --max-time 20 -H "Host: ${API_HOST}" \
   -d "grant_type=client_credentials&client_id=${DMS_CLIENT_ID}&client_secret=${LEGACY_SPA_SECRET}" \
   "http://127.0.0.1:${HTTP_PORT}/protocol/openid-connect/token" 2>/dev/null || true)"
 if printf '%s' "${TOKEN_JSON}" | grep -q 'access_token'; then
-  fail "client_credentials as the old SPA sent it still returns a token - the platform is older than POST /users/sign-in-link, or KEYCLOAK_CLIENT_CREDENTIALS_ENABLED is on"
+  fail "machine sign-in as the old SPA sent it still returns a token - the platform is older than POST /users/sign-in-link"
 else
-  pass "client_credentials with the SPA's public client id is refused"
+  pass "machine sign-in with the SPA's public client id is refused"
 fi
 [ "${VERBOSE}" = 1 ] && printf '  %s\n' "${TOKEN_JSON:0:200}"
 UNKNOWN_CODE="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -X POST -H "Host: ${API_HOST}" \

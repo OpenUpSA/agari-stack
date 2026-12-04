@@ -105,9 +105,7 @@ agari-platform:
     objectStorageAccessKey: agari
     objectStorageSecretKey: agari12345
     # No machine clients: the SPA is a public client and signs users in with
-    # emailed links only. client_credentials stays off on the platform unless
-    # KEYCLOAK_CLIENT_CREDENTIALS_ENABLED is set (via config.extraConfig), and
-    # then only for a client listed here with its own secret.
+    # emailed links only.
     keycloakClientSecret: ""
     keycloakClientSecrets: {}
   migrations:
