@@ -61,12 +61,12 @@ fi
 
 kubectl -n "${NAMESPACE}" exec "${POD}" -c "${CONTAINER}" -- "${CMD[@]}"
 
-say "seeded accounts (password ${AGARI_SEED_PASSWORD:-agari-seed})"
+say "seeded accounts (no passwords: sign in by emailed link, or scripts/token.sh EMAIL)"
 cat >&2 <<'EOF'
   orgs     National Institute for Communicable Diseases - RSA, Kenya Medical Research Institute
   users    one per org role in each org: nicd-org-owner@agari.localhost,
            kemri-org-viewer@agari.localhost, ... (4 roles x 2 orgs)
-           plus single accounts: system-admin, agari-service-account,
+           plus single accounts: system-admin,
            attr-project-admin/contributor/viewer @agari.localhost
   projects one per schema, split across the two orgs
 EOF

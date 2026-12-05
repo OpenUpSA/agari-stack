@@ -104,15 +104,9 @@ spec:
           env:
             {{- include "agari-platform.secretEnv" . | nindent 12 }}
             {{- if .Values.bootstrap.adminEmail }}
-            # Both are read by `manage.py bootstrap_admin`, not by the settings.
+            # Read by `manage.py bootstrap_admin`, not by the settings.
             - name: AGARI_ADMIN_EMAIL
               value: {{ .Values.bootstrap.adminEmail | quote }}
-            - name: AGARI_ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "agari-platform.secretName" . }}
-                  key: adminPassword
-                  optional: true
             {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
