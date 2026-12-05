@@ -195,13 +195,12 @@ DATABASE_HOST: explicit, or the postgres Service of this release - the bundled
 
 {{/*
 Extra flags for `manage.py bootstrap_admin`. The email comes from the
-AGARI_ADMIN_EMAIL environment variable and the password from AGARI_ADMIN_PASSWORD,
-so neither ends up in the process arguments (which are visible in `ps`).
+AGARI_ADMIN_EMAIL environment variable. There are no passwords: the
+administrator signs in at /admin/login/ with an emailed link.
 */}}
 {{- define "agari-platform.bootstrapArgs" -}}
 {{- if .Values.bootstrap.adminName }} --name {{ .Values.bootstrap.adminName | quote }}{{ end -}}
 {{- if .Values.bootstrap.adminSurname }} --surname {{ .Values.bootstrap.adminSurname | quote }}{{ end -}}
-{{- if .Values.bootstrap.resetPassword }} --reset-password{{ end -}}
 {{- if .Values.bootstrap.superuser }} --superuser{{ end -}}
 {{- end -}}
 
@@ -234,11 +233,6 @@ JWT_REFRESH_TOKEN_LIFETIME_DAYS: {{ .Values.config.jwt.refreshTokenLifetimeDays 
 {{- if include "agari-platform.jwtEnabled" . }}
 JWT_PRIVATE_KEY_PATH: {{ include "agari-platform.jwtPath" . | quote }}
 {{- end }}
-# --- keycloak compatible oidc ---------------------------------------------
-KEYCLOAK_COMPAT_ENABLED: {{ .Values.config.keycloak.compatEnabled | quote }}
-KEYCLOAK_CLIENT_ID: {{ .Values.config.keycloak.clientId | quote }}
-KEYCLOAK_FRONTEND_CLIENT_ID: {{ .Values.config.keycloak.frontendClientId | quote }}
-KEYCLOAK_TRUSTED_CLIENT_IDS: {{ .Values.config.keycloak.trustedClientIds | quote }}
 # --- object storage -------------------------------------------------------
 OBJECT_STORAGE_ENDPOINT: {{ .Values.config.objectStorage.endpoint | quote }}
 OBJECT_STORAGE_PUBLIC_ENDPOINT: {{ .Values.config.objectStorage.publicEndpoint | quote }}
@@ -308,18 +302,6 @@ missing one never keeps a pod from starting.
       key: elasticsearchPassword
       optional: true
 {{- end }}
-- name: KEYCLOAK_CLIENT_SECRET
-  valueFrom:
-    secretKeyRef:
-      name: {{ $name }}
-      key: keycloakClientSecret
-      optional: true
-- name: KEYCLOAK_CLIENT_SECRETS
-  valueFrom:
-    secretKeyRef:
-      name: {{ $name }}
-      key: keycloakClientSecrets
-      optional: true
 - name: SENDGRID_API_KEY
   valueFrom:
     secretKeyRef:

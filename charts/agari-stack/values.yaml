@@ -104,25 +104,18 @@ agari-platform:
     databasePassword: agari
     objectStorageAccessKey: agari
     objectStorageSecretKey: agari12345
-    # The SPA authenticates with client_credentials as `dms` using a secret that
-    # is hardcoded in its own source (src/services/authService.ts). The platform
-    # has to accept that pair, or the "invite user" flows break. Local/dev only.
-    keycloakClientSecret: ""
-    keycloakClientSecrets:
-      dms: VDyLEjGR3xDQvoQlrHq5AB6OwbW0Refc
   migrations:
     enabled: true
     syncRoles: true
-  # Left empty on purpose here: `secret.adminPassword` plus a `bootstrap.adminEmail`
-  # is what makes the migration Job create the first administrator. Set both in
-  # the values file of the environment, never on the command line
-  # (../../values/k3d.yaml does it for the local cluster).
+  # Left empty on purpose here: a `bootstrap.adminEmail` is what makes the
+  # migration Job create the first administrator. Set it in the values file of
+  # the environment (../../values/k3d.yaml does it for the local cluster).
+  # There are no passwords: the administrator signs in by emailed link.
   bootstrap:
     adminEmail: ""
     adminName: ""
     adminSurname: ""
     superuser: true
-    resetPassword: false
 
 # --- the SPA ---------------------------------------------------------------
 agari-frontend:

@@ -92,24 +92,22 @@ first if you want to keep them.
 | Platform administrator | `admin@agari.localhost` | `agari-admin` |
 | Postgres | `agari` | `agari` |
 | MinIO | `agari` | `agari12345` |
-| Platform → SPA OIDC client (`dms`) | `dms` | `VDyLEjGR3xDQvoQlrHq5AB6OwbW0Refc` |
 
-All of them live in `charts/agari-stack/values.yaml` and `values/k3d.yaml`; the
-OIDC client secret is the one hardcoded in the SPA's own source, so the platform
-has to accept exactly that pair.
+All of them live in `charts/agari-stack/values.yaml` and `values/k3d.yaml`.
+
+The SPA's OIDC client id is `dms`. It is public and needs no secret: the login
+screen calls `POST /users/sign-in-link`, which only ever *emails* the link.
+The platform has no machine accounts, so machine sign-in is refused. The old
+flow (a machine token, then a link read straight out of the API response) let
+anyone sign in as anyone.
 
 ### Try it
 
 ```sh
-# a token the way the SPA asks for one
-curl -s -H 'Host: api.agari.localhost' \
-  -d 'grant_type=client_credentials&client_id=dms&client_secret=VDyLEjGR3xDQvoQlrHq5AB6OwbW0Refc' \
-  http://127.0.0.1:8080/protocol/openid-connect/token | head -c 120
-
-# as the administrator (all endpoints otherwise answer 401)
-TOKEN=$(curl -s -H 'Host: api.agari.localhost' \
-  -d 'grant_type=password&client_id=dms&client_secret=VDyLEjGR3xDQvoQlrHq5AB6OwbW0Refc&username=admin@agari.localhost&password=agari-admin&scope=openid' \
-  http://127.0.0.1:8080/protocol/openid-connect/token | jq -r .access_token)
+# as the administrator (all endpoints otherwise answer 401). There are no
+# passwords: token.sh requests a sign-in link, reads it out of Mailpit and
+# exchanges its one-time code, exactly as a person signing in would.
+TOKEN=$(scripts/token.sh admin@agari.localhost)
 curl -s -H 'Host: api.agari.localhost' -H "Authorization: Bearer ${TOKEN}" \
   http://127.0.0.1:8080/projects/
 ```
@@ -124,9 +122,8 @@ idempotently:
   (NICD) and **Kenya Medical Research Institute** (KEMRI);
 * **one user per org role in each organisation** — the address says which is
   which: `nicd-org-owner@agari.localhost`, `nicd-org-admin@agari.localhost`,
-  `kemri-org-viewer@agari.localhost`, … (4 roles × 2 orgs). The global roles
-  (`system-admin@agari.localhost`, `agari-service-account@agari.localhost`)
-  and project roles (`attr-project-admin@agari.localhost`, …) are a single
+  `kemri-org-viewer@agari.localhost`, … (4 roles × 2 orgs). The global role
+  (`system-admin@agari.localhost`) and project roles (`attr-project-admin@agari.localhost`, …) are a single
   account each;
 * one pathogen + schema per file in `schemas/`, and one **public** project per
   schema dealt round-robin across the two orgs, each with all three
@@ -141,18 +138,16 @@ The command itself is `manage.py seed_dev_data` (agari-platform): it refuses
 to run when `DEBUG` is off unless you pass `--force`, so an accidental
 production run fails loudly.
 
-Every seeded user has the password `agari-seed` (override with
-`AGARI_SEED_PASSWORD`) and `accepted_terms=True`, so both the magic-link flow
-and `grant_type=password` work immediately — handy for sweeping through every
-org role in both organisations:
+Every seeded user has `accepted_terms=True` and no password: sign in with the
+emailed link (Mailpit catches it), or get a token for curl with
+`scripts/token.sh` — handy for sweeping through every org role in both
+organisations:
 
 ```sh
 for org in nicd kemri; do
   for role in org-owner org-admin org-contributor org-viewer; do
     user="${org}-${role}"
-    TOKEN=$(curl -s -H 'Host: api.agari.localhost' \
-      -d "grant_type=password&client_id=dms&client_secret=${DMS_SECRET:-VDyLEjGR3xDQvoQlrHq5AB6OwbW0Refc}&username=${user}@agari.localhost&password=agari-seed&scope=openid" \
-      http://127.0.0.1:8080/protocol/openid-connect/token | jq -r .access_token)
+    TOKEN=$(scripts/token.sh "${user}@agari.localhost")
     printf '%-24s %s\n' "${user}" "$(curl -s -H 'Host: api.agari.localhost' \
       -H "Authorization: Bearer ${TOKEN}" http://127.0.0.1:8080/info/whoami \
       | jq -c '.roles // .user.roles // empty')"
@@ -182,15 +177,10 @@ is wired to it.
 The same round trip, scriptable — it is what `scripts/verify.sh` does:
 
 ```sh
-# what the login screen does: resolve the address, then ask for a link (needs
-# a client_credentials token, see "Try it" above)
+# what the login screen does: ask for a link. No token; the answer never
+# contains the link - it is in Mailpit, addressed to its owner.
 curl -s -H 'Host: api.agari.localhost' -H 'Content-Type: application/json' \
-  -d '{"email":"admin@agari.localhost"}' http://127.0.0.1:8080/info/userid
-
-curl -s -H 'Host: api.agari.localhost' -H "Authorization: Bearer ${TOKEN}" \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"admin@agari.localhost","redirect_uri":"http://agari.localhost:8080"}' \
-  http://127.0.0.1:8080/users/
+  -d '{"email":"admin@agari.localhost"}' http://127.0.0.1:8080/users/sign-in-link
 
 # Mailpit's own API - list messages, or read the newest one (the Text body
 # HTML-escapes the ampersands, so unescape before reusing the link)
@@ -255,8 +245,6 @@ cat > my-values.yaml <<'YAML'
 agari-platform:
   config:
     externalPort: 9090        # keep in sync with HTTP_PORT
-  secret:
-    adminPassword: hunter2
 minio:
   persistence:
     size: 2Gi
@@ -319,9 +307,14 @@ kubectl -n agari get pods,jobs
 kubectl -n agari logs -l app.kubernetes.io/component=migrate --tail=50
 ```
 
-Set `bootstrap.adminEmail` (and `secret.adminPassword`) in an overlay file, never
-on the command line — a `--set` password ends up in the shell history and in the
-release's stored values.
+Set `bootstrap.adminEmail` in an overlay file. There is no admin password: the
+administrator signs in at `/admin/login/` (or in the SPA) with an emailed link.
+If mail is down, print a one-time link instead (it needs shell access to a pod,
+and every use is logged):
+
+```sh
+kubectl -n agari exec -it deploy/agari-platform-web -c web -- python manage.py sign_in_link admin@agari.localhost
+```
 
 ## Working on the stack afterwards
 
@@ -433,12 +426,12 @@ host name — and exits non-zero on failure:
   the newest migration Job complete;
 * `/info/health`, `/docs/`, `/.well-known/openid-configuration`, the admin login
   form;
-* a `client_credentials` token for the SPA's client id, and `GET /info/whoami`
-  resolving it to a user (a token the API cannot resolve is what breaks the
-  browser's login, so both halves are checked);
+* the sign-in surface: machine sign-in with the SPA's public client id is
+  refused, and `POST /users/sign-in-link` answers 404 for an unknown address;
 * Mailpit answering, the platform's `EMAIL_*` configuration pointing at it, and
-  the **whole magic-link round trip**: mint a link as the administrator, read the
-  mail back out of Mailpit, check the link targets the SPA origin, exchange its
+  the **whole magic-link round trip**: request a link for the administrator the
+  way the login screen does (the answer must not contain it), read the mail back
+  out of Mailpit, check the link targets the SPA origin, exchange its
   `code=` and resolve the token via `/info/whoami`;
 * MinIO live, its console answering, and `agari-data` present on its volume;
 * Elasticsearch up, its cluster health and the `agari-*` index settings (the
@@ -469,7 +462,8 @@ kubectl -n agari logs -f deploy/agari-platform-worker
 | `*.localhost` does not resolve | add the six host names to `/etc/hosts` |
 | login link never arrives | Mailpit is installed but the platform is not pointed at it, or the address has no account (the platform only mails users it knows). `kubectl -n agari get configmap agari-platform -o jsonpath='{.data.EMAIL_HOST}'` should print `agari-mailpit`; the inbox is <http://mailpit.agari.localhost:8080/> |
 | clicking the mailed link leaves you on the login form | the link was built from a `redirect_uri` with a path (`/login`); it has to be the SPA origin, because only `/` exchanges `code=`. `verify.sh` asserts the mailed link targets the origin |
-| login ends with `Token contained no recognizable user identification`, or the SPA has no user after a magic link | the platform is older than the `client_credentials`/`authorization_code` support: `scripts/verify.sh` checks that the SPA's token resolves via `/info/whoami`, and the link must carry `code=` |
+| the login screen says "No account found" for a real user, or `POST /users/sign-in-link` answers 404 for everyone | the SPA image predates `POST /users/sign-in-link` support or the platform does: rebuild both. The SPA uses the new endpoint only when both of its API URLs are the platform origin (the image build's rewrite) |
+| the SPA has no user after a magic link | the link must carry `code=` and open the SPA root; `verify.sh` checks both |
 | re-install complains about an existing resource | a previous release left it behind: `helm uninstall agari -n agari` and delete leftover PVCs/Jobs |
 
 ## Known issues

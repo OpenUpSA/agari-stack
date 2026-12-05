@@ -92,7 +92,6 @@ agari-platform:
     adminName: AGARI
     adminSurname: Administrator
     superuser: true
-    resetPassword: false
 
 agari-frontend:
   image:
