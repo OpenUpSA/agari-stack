@@ -11,19 +11,14 @@
 #     -f values/k3d.yaml
 
 agari-platform:
-  secret:
-    # Password of the administrator below. Local scratch cluster, reachable only
-    # from this machine - do not copy this pattern anywhere real.
-    adminPassword: agari-admin
   bootstrap:
     # Non-empty adminEmail is what makes the migration Job run `bootstrap_admin`.
     adminEmail: admin@agari.localhost
     adminName: AGARI
     adminSurname: Administrator
     superuser: true
-    # Re-set the password on every upgrade. Convenient here, wrong anywhere else:
-    # it silently undoes a password change made through the UI or the API.
-    resetPassword: true
+    # No password: sign in at http://api.agari.localhost/admin/login/ and pick
+    # the link up in Mailpit.
 
 elasticsearch:
   # Off by default (the chart's own default) because it is an unauthenticated

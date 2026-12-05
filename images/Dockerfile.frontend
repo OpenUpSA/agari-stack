@@ -57,11 +57,15 @@ replace() {
 
 if [ -n "$api" ]; then
   replace folio "$api"
-  replace keycloak "$api"
-  sed -i 's#/realms/agari##g' "$auth"
   grep -q "folio: '$api'" "$urls" || { echo "frontend patch: folio URL not rewritten" >&2; exit 1; }
-  grep -q "keycloak: '$api'" "$urls" || { echo "frontend patch: keycloak URL not rewritten" >&2; exit 1; }
-  grep -q '/realms/agari' "$auth" && { echo "frontend patch: realm prefix still present" >&2; exit 1; }
+  # Older frontends still talk to a separate Keycloak URL under /realms/agari.
+  # Current ones sign in against the platform (folio) only.
+  if grep -q "keycloak:" "$urls"; then
+    replace keycloak "$api"
+    sed -i 's#/realms/agari##g' "$auth"
+    grep -q "keycloak: '$api'" "$urls" || { echo "frontend patch: keycloak URL not rewritten" >&2; exit 1; }
+    grep -q '/realms/agari' "$auth" && { echo "frontend patch: realm prefix still present" >&2; exit 1; }
+  fi
 fi
 [ -n "$song" ] && replace song "$song"
 [ -n "$score" ] && replace score "$score"

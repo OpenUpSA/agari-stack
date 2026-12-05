@@ -28,11 +28,11 @@ nss-myhostname (or any resolver that follows RFC 6761) `*.localhost` already
 does, otherwise add them to /etc/hosts.
 
 {{ if $api.bootstrap.adminEmail -}}
-Administrator: {{ $api.bootstrap.adminEmail }} (password in the chart's Secret)
+Administrator: {{ $api.bootstrap.adminEmail }} (no password: sign in at /admin/login/
+or in the SPA with an emailed link)
 {{- else -}}
 No administrator was configured. Re-run with
   --set agari-platform.bootstrap.adminEmail=you@example.org
-  --set agari-platform.secret.adminPassword=change-me
 {{- end }}
 
 The migration Job is created together with the release - the web and worker pods
