@@ -309,6 +309,12 @@ kubectl -n agari logs -l app.kubernetes.io/component=migrate --tail=50
 
 Set `bootstrap.adminEmail` in an overlay file. There is no admin password: the
 administrator signs in at `/admin/login/` (or in the SPA) with an emailed link.
+If mail is down, print a one-time link instead (it needs shell access to a pod,
+and every use is logged):
+
+```sh
+kubectl -n agari exec -it deploy/agari-platform-web -c web -- python manage.py sign_in_link admin@agari.localhost
+```
 
 ## Working on the stack afterwards
 
