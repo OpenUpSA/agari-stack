@@ -24,11 +24,13 @@ Components
   search    {{ .Values.config.elasticsearch.url }} (index {{ .Values.config.elasticsearch.index }})
 
 {{ if .Values.bootstrap.adminEmail -}}
-The migration Job creates or promotes {{ .Values.bootstrap.adminEmail }};
-the password comes from `secret.adminPassword` (AGARI_ADMIN_PASSWORD).
+The migration Job creates or promotes {{ .Values.bootstrap.adminEmail }}.
+There are no passwords: sign in at /admin/login/ (or in the SPA) with an
+emailed link. If mail is not working, print a one-time link instead:
+  kubectl -n {{ .Release.Namespace }} exec -it deploy/{{ $fullname }}-web -c web -- python manage.py sign_in_link {{ .Values.bootstrap.adminEmail }}
 {{ else -}}
 No administrator is bootstrapped (`bootstrap.adminEmail` is empty). Create one with
-  kubectl -n {{ .Release.Namespace }} exec deploy/{{ $fullname }} -- manage.py createsuperuser
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ $fullname }}-web -c web -- python manage.py bootstrap_admin --email you@example.org
 {{- end }}
 
 Settings module in use: {{ .Values.config.djangoSettingsModule }}

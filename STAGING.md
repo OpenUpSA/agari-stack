@@ -111,6 +111,8 @@ against, roll forward with a fix instead.
   mailed and the account is created on first sign-in. Then add the user to an
   organisation or project, as its owner in the app or in the Django admin.
 * **Django admin:** <https://api-v2-staging.openup.org.za/admin/> as
-  `admin@agari-v2-staging.openup.org.za` (password: `adminPassword` in the
-  secrets file). Go to **Users → Add user**, then set name, surname and
+  `admin@agari-v2-staging.openup.org.za`. There are no passwords: enter the
+  address at `/admin/login/` and follow the emailed link. If mail is down,
+  `kubectl -n agari-staging-v2 exec -it deploy/agari-platform-web -c web -- python manage.py sign_in_link <email>`
+  prints a one-time link instead. Go to **Users → Add user**, then set name, surname and
   *accepted terms*.

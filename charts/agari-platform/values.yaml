@@ -147,9 +147,6 @@ bootstrap:
   adminSurname: ""
   # Also grant Django superuser rights (every model in the admin site).
   superuser: false
-  # Reset the password of an existing account to `secret.adminPassword`. Handy
-  # on a throwaway local cluster; surprising in production.
-  resetPassword: false
 
 # ---------------------------------------------------------------------------
 # Service / ingress
@@ -221,13 +218,6 @@ config:
     accessTokenLifetimeMinutes: 60
     refreshTokenLifetimeDays: 7
 
-  # --- Keycloak compatible OIDC endpoints ----------------------------------
-  keycloak:
-    compatEnabled: true
-    clientId: dms
-    frontendClientId: agari-frontend
-    trustedClientIds: "dms,agari-frontend"
-
   # --- object storage ------------------------------------------------------
   objectStorage:
     endpoint: ""
@@ -279,13 +269,7 @@ secret:
   objectStorageAccessKey: agari
   objectStorageSecretKey: agari12345
   elasticsearchPassword: ""
-  keycloakClientSecret: ""
-  # Named machine clients, e.g. {dms: dms-secret}. Rendered as JSON into
-  # KEYCLOAK_CLIENT_SECRETS.
-  keycloakClientSecrets: {}
   sendgridApiKey: ""
   emailPassword: ""
-  # Password for `bootstrap.adminEmail`.
-  adminPassword: ""
   # PEM private key, required when config.jwt.signingAlgorithm starts with RS.
   jwtPrivateKey: ""

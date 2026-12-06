@@ -33,15 +33,14 @@ MAILPIT_HOST="${MAILPIT_HOST:-mailpit.agari.localhost}"
 API_ORIGIN="${API_ORIGIN:-http://${API_HOST}:${HTTP_PORT}}"
 SPA_ORIGIN="${SPA_ORIGIN:-http://${SPA_HOST}:${HTTP_PORT}}"
 
-# The SPA authenticates with client_credentials as `dms`, using a secret that is
-# compiled into its own source. Has to match agari-platform.secret.keycloakClientSecrets.
+# The SPA's public client id. verify.sh also replays the old v1 login (this id
+# plus the secret compiled into the v1 SPA) to check that the platform refuses it.
 DMS_CLIENT_ID="${DMS_CLIENT_ID:-dms}"
-DMS_CLIENT_SECRET="${DMS_CLIENT_SECRET:-VDyLEjGR3xDQvoQlrHq5AB6OwbW0Refc}"
+LEGACY_SPA_SECRET="${LEGACY_SPA_SECRET:-VDyLEjGR3xDQvoQlrHq5AB6OwbW0Refc}"
 
-# The bootstrap administrator of the local cluster (values/k3d.yaml). Used by
-# verify.sh to reach the mail flows, which need an administrator's API token.
+# The bootstrap administrator of the local cluster (values/k3d.yaml). verify.sh
+# signs it in through the mailed-link round trip.
 ADMIN_EMAIL="${ADMIN_EMAIL:-admin@agari.localhost}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-agari-admin}"
 
 # k3d drives podman through its Docker-compatible API. A dedicated socket (and
 # PID) keeps the cluster from sharing a runtime with whatever else the user is
