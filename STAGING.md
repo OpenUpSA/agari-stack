@@ -40,6 +40,30 @@ kubectl -n agari-staging-v2 get pods
 To see which image is running, use `helm -n agari-staging-v2 get values agari | grep ' tag:'`.
 A new frontend image works the same way, with `--set agari-frontend.image.tag=<tag>`.
 
+The migrate Job runs `load_system` after `migrate`: it seeds the system
+baseline — all seven pathogens, their submission schemas, and the isolate
+search index — from the schemas shipped in the platform image. A fresh
+install needs no seed step. Note this ties the image tag to the chart: an
+upgrade that reuses a platform image older than `489ecad` (2026-12-02) fails
+the migrate Job, because that image has no `load_system` command. After that
+first bump, config-only upgrades are safe again.
+
+### Seeding fixture data (optional)
+
+Never part of the deploy path. To load the UAT fixture set — the acceptance
+personas, fixture projects A–F plus Public, and isolates for all seven
+pathogens (indexed into Elasticsearch inline):
+
+```sh
+kubectl -n agari-staging-v2 exec deploy/agari-platform-web -c web -- \
+  python manage.py seed_uat_data --force
+```
+
+Idempotent; re-running repairs statuses, roles and isolate data back to the
+fixture spec. The schemas ship in the image, so `--schemas-dir` is not
+needed. `--force` is required outside `DEBUG` — by design: staging is not a
+local fixture.
+
 The support site (`agari-support`) ships with the same chart but is disabled in
 `values/staging.yaml` until it has a published image. To turn it on: enable it
 there, point `agari-support.image.*` at the pushed image and set

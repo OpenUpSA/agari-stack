@@ -128,9 +128,10 @@ idempotently:
   (`system-admin@agari.localhost`, `agari-service-account@agari.localhost`)
   and project roles (`attr-project-admin@agari.localhost`, …) are a single
   account each;
-* one pathogen + schema per file in `schemas/`, and one **public** project per
-  schema dealt round-robin across the two orgs, each with all three
-  `attr-project-*` members.
+* one **public** project per pathogen dealt round-robin across the two orgs,
+  each with all three `attr-project-*` members. The pathogens and schemas
+  themselves come from the shared system loader (`manage.py load_system`, see
+  above), so running this seed also refreshes any schema whose JSON changed.
 
 ```sh
 scripts/seed.sh                 # after scripts/deploy.sh
@@ -139,7 +140,22 @@ scripts/seed.sh --dry-run       # print the two kubectl commands, run nothing
 
 The command itself is `manage.py seed_dev_data` (agari-platform): it refuses
 to run when `DEBUG` is off unless you pass `--force`, so an accidental
-production run fails loudly.
+production run fails loudly. Both fixture seeds default their `--schemas-dir`
+to the schemas shipped in the platform image, so no schema copy into the pod
+is needed.
+
+For the full UAT fixture instead — the acceptance suite's personas, the
+fixture projects A–F plus Public, and isolates for **all seven pathogens**,
+indexed into Elasticsearch inline — run the UAT seeder in the web pod:
+
+```sh
+kubectl -n agari exec deploy/agari-platform-web -c web -- \
+  python manage.py seed_uat_data --force
+```
+
+Same contract: idempotent, `--force` outside `DEBUG`, never called by the
+deploy path; re-running repairs statuses, roles and isolate data back to the
+fixture spec.
 
 Every seeded user has the password `agari-seed` (override with
 `AGARI_SEED_PASSWORD`) and `accepted_terms=True`, so both the magic-link flow
@@ -311,8 +327,14 @@ solves it the other way around:
   `migrations.waitForSchemaSeconds`). It also covers "the database is still
   starting".
 
-The Job runs `migrate`, then `sync_roles` (RBAC groups from the permission
-registry) and, when `bootstrap.adminEmail` is set, `bootstrap_admin`.
+The Job runs `migrate`, then `load_system` — the system baseline every
+environment needs: one pathogen + submission schema per JSON shipped in the
+platform image (`agari-platform/schemas/`), upserted so an edited schema
+reaches the database, plus the isolate search index so dashboards answer 0
+instead of 503. It takes no arguments and is not a fixture seed, so a freshly
+migrated database is a usable system on its own. Then `sync_roles` (RBAC
+groups from the permission registry) and, when `bootstrap.adminEmail` is set,
+`bootstrap_admin`.
 
 ```sh
 kubectl -n agari get pods,jobs
