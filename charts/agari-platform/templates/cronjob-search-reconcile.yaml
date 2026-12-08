@@ -1,0 +1,73 @@
+{{- if and .Values.searchReconcile.enabled .Values.config.elasticsearch.url }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "agari-platform.fullname" . }}-search-reconcile
+  labels:
+    {{- include "agari-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: search-reconcile
+spec:
+  schedule: {{ .Values.searchReconcile.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.searchReconcile.activeDeadlineSeconds }}
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            {{- include "agari-platform.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: search-reconcile
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "agari-platform.serviceAccountName" . }}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: search-reconcile
+              image: {{ include "agari-platform.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command:
+                - python
+                - manage.py
+                - reconcile_search
+              envFrom:
+                - configMapRef:
+                    name: {{ include "agari-platform.fullname" . }}
+                {{- with .Values.extraEnvFrom }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+              env:
+                {{- include "agari-platform.secretEnv" . | nindent 16 }}
+                {{- with .Values.extraEnv }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+              resources:
+                {{- toYaml .Values.searchReconcile.resources | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                {{- include "agari-platform.jwtVolumeMount" . | nindent 16 }}
+                {{- with .Values.extraVolumeMounts }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+          volumes:
+            {{- include "agari-platform.jwtVolume" . | nindent 12 }}
+            {{- with .Values.extraVolumes }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+{{- end }}

@@ -121,6 +121,29 @@ maintenance:
       memory: 256Mi
 
 # ---------------------------------------------------------------------------
+# Search index reconciliation
+# ---------------------------------------------------------------------------
+# A nightly `manage.py reconcile_search`: compares the Elasticsearch index with
+# the database, indexes missing and stale documents and deletes orphaned ones.
+# The platform keeps the index in step as things change; this repairs what an
+# Elasticsearch outage longer than the sync retries left behind. Who may read
+# what never depends on the index (the search access filter comes from the
+# database), so drift here affects counts and labels, not access. A log line
+# "Search index drift: N document(s)" means a sync was missed.
+# Created only when `config.elasticsearch.url` is set.
+searchReconcile:
+  enabled: true
+  schedule: "17 2 * * *"
+  activeDeadlineSeconds: 3600
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
+# ---------------------------------------------------------------------------
 # Database migrations
 # ---------------------------------------------------------------------------
 # `migrate`, `sync_roles` and `bootstrap_admin` run in a Job that is created
