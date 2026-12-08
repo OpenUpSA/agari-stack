@@ -390,18 +390,15 @@ scripts/cluster-down.sh
 ## Frontend
 
 `images/Dockerfile.frontend` builds `../agari-frontend` the way upstream's own
-Dockerfile does (bun install → `bun run build` → `bun run serve`), with two
-build-time patches applied to the *copy* of the source:
+Dockerfile does (bun install → `bun run build` → `bun run serve`), with one
+build-time patch applied to the *copy* of the source:
+`src/constants/serviceUrls.ts` hardcodes the platform's `openup.org.za` URL
+(`platform:`), and the patch rewrites it to `AGARI_API_ORIGIN`, so the SPA talks
+to the local platform for auth, projects, uploads and search (`platformApi`).
 
-1. `src/constants/serviceUrls.ts` hardcodes the `openup.org.za` endpoints. The
-   `folio` and `keycloak` entries are rewritten to `AGARI_API_ORIGIN` (Song and
-   Score are left alone — this stack does not run them), so the SPA talks to the
-   local platform for auth, projects, uploads and search. The platform data path
-   is `folioApi` (baseURL = `serviceUrls.folio`); `songApi`/`scoreApi`/
-   `arrangerApi` only serve the study/analysis screens, which need the services
-   this stack deliberately omits.
-2. `src/services/authService.ts` appends `/realms/agari` to the Keycloak URL.
-   The platform serves its OIDC surface at the root, so the prefix is dropped.
+Frontends from before the old-stack cleanup (upstream until it is ported) call
+that key `folio:` and may carry a `keycloak:` URL with a `/realms/agari`
+prefix; the patch handles those too.
 
 The patch is driven by `--build-arg AGARI_API_ORIGIN=...`; leaving it empty
 builds the unmodified upstream client. `scripts/verify.sh` follows the client
