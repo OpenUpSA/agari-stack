@@ -11,17 +11,23 @@
 #   stress   scripts/seed.sh, then scripts/stress-upload.sh (needs agari-datagen)
 #   uat      the frontend's Playwright UAT suite against the local stack
 #
-#   scripts/check-all.sh                     everything (~25-30 minutes)
+#   scripts/check-all.sh                     everything (~10-15 minutes)
 #   scripts/check-all.sh --skip uat          everything but the UAT suite
 #   scripts/check-all.sh --only cluster,verify,pytest
 #   scripts/check-all.sh --fail-fast         stop at the first failed phase
+#   scripts/check-all.sh --only stress --stress heavy
 #
 # Options:
 #   --only LIST      run only these phases (comma separated)
 #   --skip LIST      leave these phases out (comma separated)
 #   --fail-fast      stop at the first phase that fails (default: run them all)
-#   --stress-rows N  rows for the stress upload (default 100)
-#   --stress-spread S  FASTA files for the stress upload (default 2)
+#   --stress LEVEL   quick (1 x 100 rows, 2 FASTA files: a smoke test),
+#                    standard (2 x 2000 rows, 20 files each - the default) or
+#                    heavy (4 x 5000 rows, 40 files each: ~640 MB of FASTA,
+#                    the worker queue and its memory limit under real load)
+#   --stress-rows N, --stress-spread S, --stress-parallel P
+#                    override the level's rows, FASTA files and parallel runs
+#   --stress-schema STEM  pathogen schema for the stress upload (default cholera)
 #   --datagen DIR    agari-datagen checkout (default: next to agari-stack)
 #   --uat-headed     run the UAT suite headed (default: headless when the
 #                    config pins channel 'chromium', headed otherwise)
@@ -53,8 +59,11 @@ ALL_PHASES="cluster verify pytest stress uat"
 ONLY=""
 SKIP=""
 FAIL_FAST=0
-STRESS_ROWS=100
-STRESS_SPREAD=2
+STRESS_LEVEL=standard
+STRESS_ROWS=""
+STRESS_SPREAD=""
+STRESS_PARALLEL=""
+STRESS_SCHEMA=cholera
 UAT_HEADED=""
 
 while [ $# -gt 0 ]; do
@@ -62,14 +71,27 @@ while [ $# -gt 0 ]; do
     --only) ONLY="${2//,/ }"; shift 2 ;;
     --skip) SKIP="${2//,/ }"; shift 2 ;;
     --fail-fast) FAIL_FAST=1; shift ;;
+    --stress) STRESS_LEVEL="$2"; shift 2 ;;
     --stress-rows) STRESS_ROWS="$2"; shift 2 ;;
     --stress-spread) STRESS_SPREAD="$2"; shift 2 ;;
+    --stress-parallel) STRESS_PARALLEL="$2"; shift 2 ;;
+    --stress-schema) STRESS_SCHEMA="$2"; shift 2 ;;
     --datagen) DATAGEN_DIR="$2"; shift 2 ;;
     --uat-headed) UAT_HEADED=1; shift ;;
     -h|--help) script_help "$0"; exit 0 ;;
     *) die "unknown option: $1 (see --help)" ;;
   esac
 done
+
+case "${STRESS_LEVEL}" in
+  quick) set -- 100 2 1 ;;
+  standard) set -- 2000 20 2 ;;
+  heavy) set -- 5000 40 4 ;;
+  *) die "unknown stress level: ${STRESS_LEVEL} (quick, standard or heavy)" ;;
+esac
+STRESS_ROWS="${STRESS_ROWS:-$1}"
+STRESS_SPREAD="${STRESS_SPREAD:-$2}"
+STRESS_PARALLEL="${STRESS_PARALLEL:-$3}"
 
 for p in ${ONLY} ${SKIP}; do
   case " ${ALL_PHASES} " in
@@ -240,6 +262,13 @@ phase_pytest() {
 
 # --- stress ----------------------------------------------------------------
 
+# Total container restarts of the worker pods.
+worker_restarts() {
+  kubectl -n "${NAMESPACE}" get pods -o \
+    jsonpath='{range .items[*]}{.metadata.name}{" "}{range .status.containerStatuses[*]}{.restartCount}{" "}{end}{"\n"}{end}' |
+    awk '$1 ~ /worker/ { for (i = 2; i <= NF; i++) n += $i } END { print n + 0 }'
+}
+
 phase_stress() {
   if [ ! -d "${DATAGEN_DIR}" ]; then
     echo "no agari-datagen checkout at ${DATAGEN_DIR} - skipping (--datagen DIR)"
@@ -247,9 +276,28 @@ phase_stress() {
     return 77
   fi
   "${SCRIPT_DIR}/seed.sh"
+  local rc=0 wall restarts_before restarts_after
+  restarts_before="$(worker_restarts)"
   "${SCRIPT_DIR}/stress-upload.sh" --rows "${STRESS_ROWS}" --spread "${STRESS_SPREAD}" \
-    --datagen "${DATAGEN_DIR}"
-  note "${STRESS_ROWS} rows over ${STRESS_SPREAD} FASTA files validated"
+    --parallel "${STRESS_PARALLEL}" --schema "${STRESS_SCHEMA}" --datagen "${DATAGEN_DIR}" \
+    | tee "${LOG_DIR}/.stress" || rc=$?
+  wall="$(sed -n 's/.*wall time \([0-9.]*\)s.*/\1/p' "${LOG_DIR}/.stress" | tail -n 1)"
+  rm -f "${LOG_DIR}/.stress"
+  # Every row validating is not enough if the worker was OOM-killed and
+  # recovered on the way: a restart under load fails the phase too.
+  restarts_after="$(worker_restarts)"
+  kubectl -n "${NAMESPACE}" top pod 2>/dev/null || true
+  local what="${STRESS_LEVEL}: ${STRESS_PARALLEL} x ${STRESS_ROWS} rows, ${STRESS_SPREAD} FASTA each"
+  if [ "${restarts_after}" != "${restarts_before}" ]; then
+    echo "worker restarts went from ${restarts_before} to ${restarts_after} during the run"
+    note "${what}; the worker restarted during the run (OOM?) - kubectl -n ${NAMESPACE} describe pod"
+    return 1
+  fi
+  if [ "${rc}" != 0 ]; then
+    note "${what}; not every row validated - see the log"
+    return "${rc}"
+  fi
+  note "${what}; all validated in ${wall:-?}s, no worker restarts"
 }
 
 # --- uat -------------------------------------------------------------------
@@ -270,7 +318,7 @@ phase_uat() {
   fi
   local rc=0
   yarn test:uat "${args[@]}" | tee "${LOG_DIR}/.uat" || rc=$?
-  note "$(grep -E '[0-9]+ (passed|failed)' "${LOG_DIR}/.uat" | sed 's/^ *//' | paste -sd ' ' -)"
+  note "$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped|did not run)' "${LOG_DIR}/.uat" | sed 's/^ *//' | paste -sd ' ' -)"
   rm -f "${LOG_DIR}/.uat"
   return "${rc}"
 }
