@@ -69,8 +69,8 @@ scripts/verify.sh          # every check, all through the ingress
 `scripts/check-all.sh` is the one-go check before you hand a build on: cluster
 health, `verify.sh`, the platform's whole test suite against a real Postgres,
 Elasticsearch and MinIO (throwaway containers, 100% coverage gate), a stress
-upload and the frontend's UAT suite, ending in a pass/fail table. It takes about
-half an hour; `--only` and `--skip` pick phases (see `--help`).
+upload (`--stress quick|standard|heavy`) and the frontend's UAT suite, ending in
+a pass/fail table. `--only` and `--skip` pick phases (see `--help`).
 
 `scripts/cluster-down.sh` deletes the cluster; `--stop-runtime` also stops the
 podman API service that `cluster-up.sh` started. The images you imported stay in
