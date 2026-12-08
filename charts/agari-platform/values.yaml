@@ -296,7 +296,6 @@ config:
   behaviour:
     publicDocs: true
     exposeAdminApi: true
-    allowUserIdHeader: false
     allowDuplicateIsolateIds: true
     requireFastaFile: false
 
