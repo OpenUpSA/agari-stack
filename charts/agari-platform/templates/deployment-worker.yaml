@@ -26,6 +26,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      # The worker finishes the task in hand when it is asked to stop. A task
+      # cut off at the deadline is picked up again by the maintenance CronJob.
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
       serviceAccountName: {{ include "agari-platform.serviceAccountName" . }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
