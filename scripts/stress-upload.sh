@@ -109,19 +109,19 @@ run_one() {
     "${dir}/data.zip" --spread "${SPREAD}" --tsv-name "load-${n}.tsv") >"${dir}/datagen.log"
   unzip -q "${dir}/data.zip" -d "${dir}/files"
 
-  sub="$(api POST "/projects/${PROJECT}/submissions2" -H 'Content-Type: application/json' \
+  sub="$(api POST "/projects/${PROJECT}/submissions" -H 'Content-Type: application/json' \
     -d "$(jq -cn --arg n "load test ${SCHEMA} ${n} $(date +%H:%M:%S)" '{submission_name: $n}')" |
     jq -r .submission.id)"
 
   t0="$(now)"
   local file
   for file in "${dir}"/files/*; do
-    api POST "/projects/${PROJECT}/submissions/${sub}/upload2" -F "file=@${file}" >/dev/null
+    api POST "/projects/${PROJECT}/submissions/${sub}/files" -F "file=@${file}" >/dev/null
   done
   local upload_s; upload_s="$(since "${t0}")"
 
   t="$(now)"
-  api POST "/projects/${PROJECT}/submissions/${sub}/validate2" \
+  api POST "/projects/${PROJECT}/submissions/${sub}/validate" \
     -H 'Content-Type: application/json' -d "{\"split_on_fasta_headers\": ${SPLIT}}" >/dev/null
   local validate_s; validate_s="$(since "${t}")"
 
@@ -133,7 +133,7 @@ run_one() {
       break
     fi
     sleep 2
-    status="$(api GET "/projects/${PROJECT}/submissions2/${sub}" | jq -r .submission.status)"
+    status="$(api GET "/projects/${PROJECT}/submissions/${sub}" | jq -r .submission.status)"
   done
   local worker_s; worker_s="$(since "${t}")"
 
