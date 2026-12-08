@@ -87,6 +87,8 @@ worker:
   excludeQueues: ""
   # Seconds to sleep when the queues are empty.
   pollIntervalSeconds: ""
+  # How long a stopping worker may spend finishing its current task.
+  terminationGracePeriodSeconds: 600
   resources:
     requests:
       cpu: 100m
@@ -97,6 +99,26 @@ worker:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# ---------------------------------------------------------------------------
+# Maintenance
+# ---------------------------------------------------------------------------
+# A CronJob that keeps the task queue healthy:
+#   * `recover_submissions` fails task rows whose worker died and re-queues
+#     submissions left in "validating" (safe to run at any time);
+#   * `prune_db_task_results` deletes finished task rows older than
+#     `pruneTaskResultsDays`, so the queue table does not grow for ever.
+maintenance:
+  enabled: true
+  schedule: "*/15 * * * *"
+  pruneTaskResultsDays: 30
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
 
 # ---------------------------------------------------------------------------
 # Database migrations

@@ -1,0 +1,55 @@
+# Lints every chart and renders the stack with each environment's values on
+# every pull request and every push to master, so a broken template or values
+# file fails here instead of in `helm upgrade`. Nothing is deployed.
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  charts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.2
+
+      - name: Build the umbrella chart's dependencies
+        run: helm dependency build charts/agari-stack
+
+      - name: Lint every chart
+        run: |
+          for chart in charts/*/; do
+            echo "::group::helm lint ${chart}"
+            helm lint "${chart}"
+            echo "::endgroup::"
+          done
+
+      - name: Render the stack with each environment's values
+        run: |
+          set -euo pipefail
+          for values in values/k3d.yaml values/staging.yaml values/production-v2.yaml; do
+            echo "::group::helm template ${values}"
+            helm template agari charts/agari-stack --namespace agari -f "${values}" > /dev/null
+            echo "rendered ${values}"
+            echo "::endgroup::"
+          done
+
+      - name: Render the production support release
+        run: helm template agari-support charts/agari-support -f values/production-v2-support.yaml > /dev/null
+
+      - name: Shell scripts parse
+        run: for script in scripts/*.sh; do bash -n "${script}"; done
