@@ -10,7 +10,7 @@ fullnameOverride: agari-support
 
 image:
   repository: ghcr.io/openupsa/agari-support
-  tag: "v2-223ce71"
+  tag: "v2-29e5a73-footer2026"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:

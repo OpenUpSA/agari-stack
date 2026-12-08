@@ -1,0 +1,107 @@
+# AGARI v2 production on the SANBI cluster (namespace production-v2), on the
+# public URLs that used to belong to v1 (namespace agari-prod).
+#
+#   helm upgrade --install agari charts/agari-stack -n production-v2 \
+#     -f values/production-v2.yaml -f <secrets file> --wait --timeout 15m
+#
+# Credentials are NOT in this file: they live in the untracked
+# agari-production-v2-secrets.yaml. The support site is its own release, see
+# production-v2-support.yaml.
+
+postgres:
+  persistence:
+    storageClass: cinder-csi
+    size: 10Gi
+
+minio:
+  externalPort: 0
+  ingress:
+    className: private
+    host: minio-ilifu.openup.org.za
+    annotations:
+      traefik.ingress.kubernetes.io/proxy-body-size: null
+      cert-manager.io/cluster-issuer: letsencrypt-agari2
+      nginx.ingress.kubernetes.io/proxy-body-size: "1000m"
+      nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    tls:
+      - hosts: [minio-ilifu.openup.org.za]
+        secretName: minio-tls-cert
+  consoleIngress:
+    enabled: false
+  persistence:
+    storageClass: cinder-csi
+    size: 20Gi
+
+elasticsearch:
+  ingress:
+    enabled: false
+  persistence:
+    storageClass: cinder-csi
+    size: 10Gi
+
+# Real mail only (SendGrid).
+mailpit:
+  enabled: false
+
+agari-support:
+  enabled: false
+
+agari-platform:
+  image:
+    repository: ghcr.io/openupsa/agari-platform
+    tag: "44ce3e5"
+    pullPolicy: IfNotPresent
+  imagePullSecrets:
+    - name: ghcr-pull
+  ingress:
+    className: private
+    host: folio-ilifu.openup.org.za
+    annotations:
+      traefik.ingress.kubernetes.io/proxy-body-size: null
+      cert-manager.io/cluster-issuer: letsencrypt-agari2
+      nginx.ingress.kubernetes.io/proxy-body-size: "1000m"
+    tls:
+      - hosts: [folio-ilifu.openup.org.za]
+        secretName: folio-prod-tls-cert
+  config:
+    djangoSettingsModule: config.settings.prod
+    djangoDebug: false
+    environment: production
+    # nginx redirects to HTTPS; a Django redirect would also hit kubelet probes.
+    secureSslRedirect: false
+    # HSTS in prod settings includes subdomains and preload: opt in deliberately.
+    hstsSeconds: 0
+    externalPort: 443
+    frontendUrl: https://agari.openup.org.za
+    objectStorage:
+      publicEndpoint: https://minio-ilifu.openup.org.za
+    email:
+      host: ""
+      defaultFrom: webapps+agaridev@openup.org.za
+    behaviour:
+      publicDocs: false
+  bootstrap:
+    adminEmail: webapps+agaridev@openup.org.za
+    adminName: AGARI
+    adminSurname: Administrator
+    superuser: true
+
+agari-frontend:
+  image:
+    repository: ghcr.io/openupsa/agari-frontend
+    # origin/main 8b56d5b plus the 2026 footer change.
+    tag: "v2-prod-8b56d5b-footer2026"
+    pullPolicy: IfNotPresent
+  imagePullSecrets:
+    - name: ghcr-pull
+  ingress:
+    className: private
+    host: agari.openup.org.za
+    annotations:
+      traefik.ingress.kubernetes.io/proxy-body-size: null
+      cert-manager.io/cluster-issuer: letsencrypt-agari2
+    tls:
+      - hosts: [agari.openup.org.za]
+        secretName: agari-tls-cert
+  env:
+    agariEnv: production
