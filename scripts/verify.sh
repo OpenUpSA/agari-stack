@@ -96,9 +96,10 @@ section "API"
 check_http "GET /info/health" "${API_HOST}" "/info/health" '"status"|ok' || true
 check_http "GET /docs/ (swagger)" "${API_HOST}" "/docs/" "swagger|openapi" || true
 check_http "GET /.well-known/openid-configuration" "${API_HOST}" "/.well-known/openid-configuration" "token_endpoint" || true
-# The admin login page is Django's Unfold theme, so look for the form field
-# rather than for the word "Django" (which it never renders).
-check_http "GET /admin/login/ (admin)" "${API_HOST}" "/admin/login/" 'id="id_username"' || true
+# The admin signs in with an emailed link (there are no passwords), so the
+# login page asks for an email address. Look for that field rather than for the
+# word "Django", which the Unfold theme never renders.
+check_http "GET /admin/login/ (admin, email-link sign-in)" "${API_HOST}" "/admin/login/" 'id="id_email"' || true
 
 # The SPA used to sign in as a machine account (with the client id and secret
 # baked into its source) and read sign-in links out of API
