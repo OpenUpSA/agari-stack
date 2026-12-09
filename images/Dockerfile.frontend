@@ -46,9 +46,7 @@ urls=src/constants/serviceUrls.ts
 auth=src/services/authService.ts
 
 replace() {
-  # replace <key> <host prefix> <new origin>: rewrites
-  #   <key>: 'https://<prefix>-{staging,ilifu}.openup.org.za'
-  sed -i -E "s#\b${1}: 'https://${2}-(staging|ilifu)\.openup\.org\.za'#${1}: '${3}'#g" "$urls"
+  sed -i -E "s#\b${1}: 'https://${2}-staging\.openup\.org\.za'#${1}: '${3}'#g" "$urls"
 }
 
 if [ -n "$api" ]; then
