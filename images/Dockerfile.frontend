@@ -4,14 +4,13 @@
 # local cluster, both applied to the *build context copy* - the agari-frontend
 # checkout itself is never modified:
 #
-#   1. `src/constants/serviceUrls.ts` hardcodes the four openup.org.za
-#      endpoints. The build arg below rewrites folio + keycloak (the two the
-#      platform replaced) to point at the local API; song/score are left alone
-#      unless their build args are set too, because this stack deliberately does
-#      not run them.
-#   2. `src/services/authService.ts` appends `/realms/agari` to the Keycloak
-#      URL. The platform serves the OIDC surface at the root (single tenant, no
-#      realm), so the prefix is dropped.
+#   1. `src/constants/serviceUrls.ts` hardcodes the platform's openup.org.za
+#      URL (`platform:`). The build arg below points it at the local API.
+#   2. Frontends from before the old-stack cleanup (upstream until it is
+#      ported) name that key `folio:`, and may still have a separate
+#      `keycloak:` URL whose `/realms/agari` prefix authService.ts appends. For
+#      those the patch rewrites `folio:`/`keycloak:` and drops the realm prefix
+#      (the platform serves the OIDC surface at the root).
 #
 # Everything is driven by build args, so the same file builds "unchanged
 # upstream client" images as well: leave AGARI_API_ORIGIN empty to skip the
@@ -31,8 +30,6 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 ARG AGARI_API_ORIGIN=""
-ARG AGARI_SONG_ORIGIN=""
-ARG AGARI_SCORE_ORIGIN=""
 
 COPY website/package.json website/bun.lockb ./
 RUN bun install
@@ -45,33 +42,35 @@ RUN sed -i 's/npm run/bun run/g' package.json
 
 RUN <<'PATCH' sh -eu
 api="${AGARI_API_ORIGIN:-}"
-song="${AGARI_SONG_ORIGIN:-}"
-score="${AGARI_SCORE_ORIGIN:-}"
 urls=src/constants/serviceUrls.ts
 auth=src/services/authService.ts
 
 replace() {
-  # replace <key> <https://<key>-{staging,ilifu}.openup.org.za> <new origin>
-  sed -i -E "s#\b${1}: 'https://${1}-(staging|ilifu)\.openup\.org\.za'#${1}: '${2}'#g" "$urls"
+  # replace <key> <host prefix> <new origin>: rewrites
+  #   <key>: 'https://<prefix>-{staging,ilifu}.openup.org.za'
+  sed -i -E "s#\b${1}: 'https://${2}-(staging|ilifu)\.openup\.org\.za'#${1}: '${3}'#g" "$urls"
 }
 
 if [ -n "$api" ]; then
-  replace folio "$api"
-  grep -q "folio: '$api'" "$urls" || { echo "frontend patch: folio URL not rewritten" >&2; exit 1; }
-  # Older frontends still talk to a separate Keycloak URL under /realms/agari.
-  # Current ones sign in against the platform (folio) only.
+  if grep -qE "^\s+platform:" "$urls"; then
+    # The platform kept the old Folio host names, hence the "folio" prefix.
+    replace platform folio "$api"
+    grep -q "platform: '$api'" "$urls" || { echo "frontend patch: platform URL not rewritten" >&2; exit 1; }
+  else
+    # A frontend from before the cleanup.
+    replace folio folio "$api"
+    grep -q "folio: '$api'" "$urls" || { echo "frontend patch: folio URL not rewritten" >&2; exit 1; }
+  fi
   if grep -q "keycloak:" "$urls"; then
-    replace keycloak "$api"
+    replace keycloak keycloak "$api"
     sed -i 's#/realms/agari##g' "$auth"
     grep -q "keycloak: '$api'" "$urls" || { echo "frontend patch: keycloak URL not rewritten" >&2; exit 1; }
     grep -q '/realms/agari' "$auth" && { echo "frontend patch: realm prefix still present" >&2; exit 1; }
   fi
 fi
-[ -n "$song" ] && replace song "$song"
-[ -n "$score" ] && replace score "$score"
 
 echo "service URLs after patching:"
-grep -nE "^\s+(folio|score|song|keycloak):" "$urls"
+grep -nE "^\s+(platform|folio|score|song|keycloak):" "$urls"
 PATCH
 
 RUN bun run build

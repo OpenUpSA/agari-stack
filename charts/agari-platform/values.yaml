@@ -87,6 +87,8 @@ worker:
   excludeQueues: ""
   # Seconds to sleep when the queues are empty.
   pollIntervalSeconds: ""
+  # How long a stopping worker may spend finishing its current task.
+  terminationGracePeriodSeconds: 600
   resources:
     requests:
       cpu: 100m
@@ -97,6 +99,49 @@ worker:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# ---------------------------------------------------------------------------
+# Maintenance
+# ---------------------------------------------------------------------------
+# A CronJob that keeps the task queue healthy:
+#   * `recover_submissions` fails task rows whose worker died and re-queues
+#     submissions left in "validating" (safe to run at any time);
+#   * `prune_db_task_results` deletes finished task rows older than
+#     `pruneTaskResultsDays`, so the queue table does not grow for ever.
+maintenance:
+  enabled: true
+  schedule: "*/15 * * * *"
+  pruneTaskResultsDays: 30
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+# ---------------------------------------------------------------------------
+# Search index reconciliation
+# ---------------------------------------------------------------------------
+# A nightly `manage.py reconcile_search`: compares the Elasticsearch index with
+# the database, indexes missing and stale documents and deletes orphaned ones.
+# The platform keeps the index in step as things change; this repairs what an
+# Elasticsearch outage longer than the sync retries left behind. Who may read
+# what never depends on the index (the search access filter comes from the
+# database), so drift here affects counts and labels, not access. A log line
+# "Search index drift: N document(s)" means a sync was missed.
+# Created only when `config.elasticsearch.url` is set.
+searchReconcile:
+  enabled: true
+  schedule: "17 2 * * *"
+  activeDeadlineSeconds: 3600
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
 
 # ---------------------------------------------------------------------------
 # Database migrations
@@ -251,7 +296,6 @@ config:
   behaviour:
     publicDocs: true
     exposeAdminApi: true
-    allowUserIdHeader: false
     allowDuplicateIsolateIds: true
     requireFastaFile: false
 
