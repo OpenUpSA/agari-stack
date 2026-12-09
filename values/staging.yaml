@@ -96,7 +96,7 @@ agari-platform:
 agari-frontend:
   image:
     repository: ghcr.io/openupsa/agari-frontend
-    tag: "v2-staging-182e7f2"
+    tag: "v2-staging-aab36a4"
     pullPolicy: IfNotPresent
   imagePullSecrets:
     - name: ghcr-pull
