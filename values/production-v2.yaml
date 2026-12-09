@@ -1,12 +1,21 @@
 # AGARI v2 production on the SANBI cluster (namespace production-v2), on the
 # public URLs that used to belong to v1 (namespace agari-prod).
 #
-#   helm upgrade --install agari charts/agari-stack -n production-v2 \
-#     -f values/production-v2.yaml -f <secrets file> --wait --timeout 15m
+# Routine upgrades (new image tags, changes in this file) keep the credentials
+# already stored in the release, so they need no secrets file:
+#
+#   helm upgrade agari charts/agari-stack -n production-v2 \
+#     --reuse-values -f values/production-v2.yaml --wait --timeout 15m
 #
 # Credentials are NOT in this file: they live in the untracked
-# agari-production-v2-secrets.yaml. The support site is its own release, see
-# production-v2-support.yaml.
+# agari-production-v2-secrets.yaml, which is only needed to install the release
+# from scratch or to change a credential. Add it then as `-f <secrets file>`
+# (still with --reuse-values when upgrading). Never upgrade with -f this file
+# alone and without --reuse-values: the credentials would fall back to the
+# chart's public defaults (agari / agari12345), the platform would no longer
+# match the existing database, and MinIO would get a known root password.
+#
+# The support site is its own release, see production-v2-support.yaml.
 
 postgres:
   persistence:
@@ -49,7 +58,7 @@ agari-support:
 agari-platform:
   image:
     repository: ghcr.io/openupsa/agari-platform
-    tag: "44ce3e5"
+    tag: "41249ef"
     pullPolicy: IfNotPresent
   imagePullSecrets:
     - name: ghcr-pull
@@ -89,8 +98,9 @@ agari-platform:
 agari-frontend:
   image:
     repository: ghcr.io/openupsa/agari-frontend
-    # origin/main 8b56d5b plus the 2026 footer change.
-    tag: "v2-prod-8b56d5b-footer2026"
+    # Same CI image as staging (agari-frontend main 7236595), pinned by digest;
+    # AGARI_ENV=production makes it call the production API.
+    tag: "v2-staging-7236595@sha256:01f89140283c04c220c2270ab65ef34ab970c90145e8f69b353294506f963128"
     pullPolicy: IfNotPresent
   imagePullSecrets:
     - name: ghcr-pull
