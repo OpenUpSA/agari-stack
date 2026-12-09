@@ -55,7 +55,7 @@ agari-support:
 agari-platform:
   image:
     repository: ghcr.io/openupsa/agari-platform
-    tag: "87082e8"
+    tag: "41249ef"
     pullPolicy: IfNotPresent
   imagePullSecrets:
     - name: ghcr-pull
