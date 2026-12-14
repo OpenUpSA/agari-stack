@@ -250,7 +250,7 @@ phase_pytest() {
   AGARI_TEST_S3_ACCESS_KEY=agari \
   AGARI_TEST_S3_SECRET_KEY=agari-secret \
   AGARI_REQUIRE_INTEGRATION=1 \
-    uv run pytest -q -p no:cacheprovider --cov --cov-report=term \
+    uv run pytest -v -p no:cacheprovider --cov --cov-report=term \
     | tee "${LOG_DIR}/.pytest" || rc=$?
   local summary cover
   summary="$(grep -E '^[0-9]+ (passed|failed)|[0-9]+ passed' "${LOG_DIR}/.pytest" | tail -n 1 | sed 's/=//g; s/^ *//')"

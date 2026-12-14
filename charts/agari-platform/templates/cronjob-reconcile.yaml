@@ -1,26 +1,26 @@
-{{- if and .Values.searchReconcile.enabled .Values.config.elasticsearch.url }}
+{{- if .Values.reconcile.enabled }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: {{ include "agari-platform.fullname" . }}-search-reconcile
+  name: {{ include "agari-platform.fullname" . }}-reconcile
   labels:
     {{- include "agari-platform.labels" . | nindent 4 }}
-    app.kubernetes.io/component: search-reconcile
+    app.kubernetes.io/component: reconcile
 spec:
-  schedule: {{ .Values.searchReconcile.schedule | quote }}
+  schedule: {{ .Values.reconcile.schedule | quote }}
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
       backoffLimit: 0
-      activeDeadlineSeconds: {{ .Values.searchReconcile.activeDeadlineSeconds }}
+      activeDeadlineSeconds: {{ .Values.reconcile.activeDeadlineSeconds }}
       ttlSecondsAfterFinished: 3600
       template:
         metadata:
           labels:
             {{- include "agari-platform.selectorLabels" . | nindent 12 }}
-            app.kubernetes.io/component: search-reconcile
+            app.kubernetes.io/component: reconcile
         spec:
           restartPolicy: Never
           serviceAccountName: {{ include "agari-platform.serviceAccountName" . }}
@@ -35,13 +35,16 @@ spec:
             seccompProfile:
               type: RuntimeDefault
           containers:
-            - name: search-reconcile
+            - name: reconcile
               image: {{ include "agari-platform.image" . }}
               imagePullPolicy: {{ .Values.image.pullPolicy }}
+              # Repairs the (derived) search index in place and REPORTS object
+              # storage drift by side; it never deletes a bucket object. Removing
+              # orphaned objects is the separate `manage.py delete_orphans`.
               command:
                 - python
                 - manage.py
-                - reconcile_search
+                - reconcile
               envFrom:
                 - configMapRef:
                     name: {{ include "agari-platform.fullname" . }}
@@ -54,7 +57,7 @@ spec:
                 {{- toYaml . | nindent 16 }}
                 {{- end }}
               resources:
-                {{- toYaml .Values.searchReconcile.resources | nindent 16 }}
+                {{- toYaml .Values.reconcile.resources | nindent 16 }}
               securityContext:
                 allowPrivilegeEscalation: false
                 capabilities:
