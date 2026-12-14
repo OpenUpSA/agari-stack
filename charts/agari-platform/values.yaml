@@ -121,17 +121,20 @@ maintenance:
       memory: 256Mi
 
 # ---------------------------------------------------------------------------
-# Search index reconciliation
+# Reconciliation (search index + object storage)
 # ---------------------------------------------------------------------------
-# A nightly `manage.py reconcile_search`: compares the Elasticsearch index with
-# the database, indexes missing and stale documents and deletes orphaned ones.
-# The platform keeps the index in step as things change; this repairs what an
-# Elasticsearch outage longer than the sync retries left behind. Who may read
-# what never depends on the index (the search access filter comes from the
-# database), so drift here affects counts and labels, not access. A log line
-# "Search index drift: N document(s)" means a sync was missed.
-# Created only when `config.elasticsearch.url` is set.
-searchReconcile:
+# A nightly `manage.py reconcile` across all three stores, reported by side:
+#   - Elasticsearch (derived): missing/stale documents re-indexed, orphaned
+#     ones deleted — repaired in place, since deleting a search doc loses
+#     nothing. Who may read what never depends on the index (the access filter
+#     comes from the database), so drift here affects counts, not access.
+#   - MinIO: bucket objects no row points at are REPORTED, never deleted here.
+#     Removing them is the separate, deliberate `manage.py delete_orphans`.
+#   - Postgres: a row whose object is missing from the bucket is reported as
+#     lost primary data to restore — never "fixed" by deleting the row.
+# A "Total drift: N" log line means a sync was missed. Runs even without
+# Elasticsearch configured (that side is simply skipped).
+reconcile:
   enabled: true
   schedule: "17 2 * * *"
   activeDeadlineSeconds: 3600
