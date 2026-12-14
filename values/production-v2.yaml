@@ -58,7 +58,7 @@ agari-support:
 agari-platform:
   image:
     repository: ghcr.io/openupsa/agari-platform
-    tag: "41249ef"
+    tag: "fd23e8b"
     pullPolicy: IfNotPresent
   imagePullSecrets:
     - name: ghcr-pull
@@ -100,7 +100,7 @@ agari-frontend:
     repository: ghcr.io/openupsa/agari-frontend
     # Same CI image as staging (agari-frontend main 7236595), pinned by digest;
     # AGARI_ENV=production makes it call the production API.
-    tag: "v2-staging-7236595@sha256:01f89140283c04c220c2270ab65ef34ab970c90145e8f69b353294506f963128"
+    tag: "v2-fd36b4a@sha256:0d011ee24a424a7faf1ae4191a8a1e0e3c70ef161eea94294b03ec0bdac76905"
     pullPolicy: IfNotPresent
   imagePullSecrets:
     - name: ghcr-pull
