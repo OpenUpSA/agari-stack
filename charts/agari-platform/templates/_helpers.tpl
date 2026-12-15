@@ -157,7 +157,7 @@ ingress host, which is how the umbrella chart wires agari.localhost in.
 {{- $origins = append $origins (printf "%s://%s%s" (include "agari-platform.scheme" .) .Values.ingress.host (include "agari-platform.portSuffix" .)) -}}
 {{- end -}}
 {{- range .Values.ingress.extraHosts -}}
-{{- $origins = append $origins (printf "%s://%s%s" (include "agari-platform.scheme" .) .host (include "agari-platform.portSuffix" .)) -}}
+{{- $origins = append $origins (printf "%s://%s%s" (include "agari-platform.scheme" $) .host (include "agari-platform.portSuffix" $)) -}}
 {{- end -}}
 {{- $origins | uniq | toJson -}}
 {{- end -}}

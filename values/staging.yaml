@@ -96,7 +96,7 @@ agari-platform:
 agari-frontend:
   image:
     repository: ghcr.io/openupsa/agari-frontend
-    tag: "v2-1b8b835@sha256:adf3364861e449a73c32b205e07d33d07e0a3142df0e6b97558f8443ebf140cc"
+    tag: "v2-642993d@sha256:89a59c610d74a7a0c9f5d5ea2711fe634f0a57661265b903bfd3291259a7c34b"
     pullPolicy: IfNotPresent
   imagePullSecrets:
     - name: ghcr-pull

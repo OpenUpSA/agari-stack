@@ -64,14 +64,18 @@ agari-platform:
     - name: ghcr-pull
   ingress:
     className: private
-    host: folio-ilifu.openup.org.za
+    host: agari-api.openup.org.za
+    # Old name, kept until every frontend calls agari-api; then drop it here
+    # and from the certificate's hosts below.
+    extraHosts:
+      - host: folio-ilifu.openup.org.za
     annotations:
       traefik.ingress.kubernetes.io/proxy-body-size: null
       cert-manager.io/cluster-issuer: letsencrypt-agari2
       nginx.ingress.kubernetes.io/proxy-body-size: "1000m"
     tls:
-      - hosts: [folio-ilifu.openup.org.za]
-        secretName: folio-prod-tls-cert
+      - hosts: [agari-api.openup.org.za, folio-ilifu.openup.org.za]
+        secretName: agari-api-prod-tls-cert
   config:
     djangoSettingsModule: config.settings.prod
     djangoDebug: false
@@ -98,9 +102,9 @@ agari-platform:
 agari-frontend:
   image:
     repository: ghcr.io/openupsa/agari-frontend
-    # Same CI image as staging (agari-frontend main 7236595), pinned by digest;
+    # Same CI image as staging (agari-frontend main 642993d), pinned by digest;
     # AGARI_ENV=production makes it call the production API.
-    tag: "v2-1b8b835@sha256:adf3364861e449a73c32b205e07d33d07e0a3142df0e6b97558f8443ebf140cc"
+    tag: "v2-642993d@sha256:89a59c610d74a7a0c9f5d5ea2711fe634f0a57661265b903bfd3291259a7c34b"
     pullPolicy: IfNotPresent
   imagePullSecrets:
     - name: ghcr-pull
