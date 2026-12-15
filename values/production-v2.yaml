@@ -64,18 +64,14 @@ agari-platform:
     - name: ghcr-pull
   ingress:
     className: private
-    host: agari-api.openup.org.za
-    # Old name, kept until every frontend calls agari-api; then drop it here
-    # and from the certificate's hosts below.
-    extraHosts:
-      - host: folio-ilifu.openup.org.za
+    host: folio-ilifu.openup.org.za
     annotations:
       traefik.ingress.kubernetes.io/proxy-body-size: null
       cert-manager.io/cluster-issuer: letsencrypt-agari2
       nginx.ingress.kubernetes.io/proxy-body-size: "1000m"
     tls:
-      - hosts: [agari-api.openup.org.za, folio-ilifu.openup.org.za]
-        secretName: agari-api-prod-tls-cert
+      - hosts: [folio-ilifu.openup.org.za]
+        secretName: folio-prod-tls-cert
   config:
     djangoSettingsModule: config.settings.prod
     djangoDebug: false
