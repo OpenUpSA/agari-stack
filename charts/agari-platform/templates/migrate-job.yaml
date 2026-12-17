@@ -65,6 +65,38 @@ spec:
                 sleep 3
               done
 
+              {{- with .Values.migrations.waitForSearchTemplate }}
+              {{- $templateWait := $.Values.migrations.waitForSearchTemplateSeconds | default 600 }}
+
+              # `load_system` below creates the search index, which keeps the
+              # mapping it is born with: before the index template exists that
+              # is Elasticsearch's default (every string `text`), and search
+              # answers 503. Web and worker wait for this Job's migrations, so
+              # waiting here keeps all of them away from the index until then.
+              echo "waiting for the Elasticsearch index template '{{ . }}' (up to {{ $templateWait }}s)"
+              deadline=$(( $(date +%s) + {{ $templateWait }} ))
+              until AGARI_TEMPLATE={{ . | quote }} python - <<'PY'
+              import base64, os, sys, urllib.request
+              url = os.environ["ELASTICSEARCH_URL"].rstrip("/")
+              request = urllib.request.Request(f"{url}/_index_template/{os.environ['AGARI_TEMPLATE']}")
+              user = os.environ.get("ELASTICSEARCH_USERNAME", "")
+              if user:
+                  token = f"{user}:{os.environ.get('ELASTICSEARCH_PASSWORD', '')}".encode()
+                  request.add_header("Authorization", "Basic " + base64.b64encode(token).decode())
+              try:
+                  urllib.request.urlopen(request, timeout=5)
+              except Exception:
+                  sys.exit(1)
+              PY
+              do
+                if [ "$(date +%s)" -ge "${deadline}" ]; then
+                  echo "index template '{{ . }}' did not appear within {{ $templateWait }}s; refusing to create the search index without it" >&2
+                  exit 1
+                fi
+                sleep 3
+              done
+              {{- end }}
+
               # The port can be open while PostgreSQL is still finishing initdb,
               # so the migration itself is retried a few times as well.
               attempt=0

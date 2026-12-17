@@ -107,6 +107,9 @@ agari-platform:
   migrations:
     enabled: true
     syncRoles: true
+    # = elasticsearch.indexDefaults.template: the index must not be created
+    # before its template exists (see charts/agari-platform/values.yaml).
+    waitForSearchTemplate: agari
   # Left empty on purpose here: a `bootstrap.adminEmail` is what makes the
   # migration Job create the first administrator. Set it in the values file of
   # the environment (../../values/k3d.yaml does it for the local cluster).

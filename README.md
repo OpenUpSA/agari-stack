@@ -294,9 +294,28 @@ which only prints the mail into the web pod's log.
 Search indices are created by the platform itself (one per model, `agari-samples`
 for isolates), which means they inherit Elasticsearch's default of one replica —
 unallocatable on a single node, hence a permanently `yellow` cluster. A small
-post-install Job (`charts/elasticsearch/templates/index-template-job.yaml`)
-therefore writes a composable index template for `agari-*` and aligns existing
-indices. Turn it off, or scale it up, with:
+Job (`charts/elasticsearch/templates/index-template-job.yaml`) therefore writes a
+composable index template for `agari-*` and aligns existing indices.
+
+The template also carries the field mapping, and an index keeps the mapping it
+was born with. The Job is therefore an ordinary resource named per revision
+(`agari-elasticsearch-index-template-<revision>`, like the migration Job), not a
+post-install hook, and the migration Job waits for the template before it
+migrates and runs `load_system`, which creates `agari-samples`
+(`agari-platform.migrations.waitForSearchTemplate`, `agari` in the umbrella).
+As a hook it ran only after the Deployments were ready, so a fresh install
+created the index with Elasticsearch's default mapping: every string `text`,
+and every sort or facet answered `503` (production-v2, December 2026). To repair
+such an index, delete it, recreate it and reindex from Postgres:
+
+```sh
+kubectl -n <ns> exec deploy/agari-elasticsearch -c elasticsearch -- curl -s -X DELETE localhost:9200/agari-samples
+kubectl -n <ns> exec deploy/agari-platform-web -c web -- python manage.py shell -c \
+  "from apps.search.backend import get_backend; get_backend().ensure_index()"
+kubectl -n <ns> exec deploy/agari-platform-web -c web -- python manage.py reconcile_search
+```
+
+(`reconcile_search` alone fails on a missing index, and on a `text`-mapped `id`.) Turn it off, or scale it up, with:
 
 ```yaml
 elasticsearch:

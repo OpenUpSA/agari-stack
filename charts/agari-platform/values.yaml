@@ -185,6 +185,14 @@ migrations:
   # migrations themselves).
   waitForSchema: true
   waitForSchemaSeconds: 900
+  # Name of an Elasticsearch index template to wait for before migrating.
+  # `load_system` creates the search index, and an index keeps the mapping it
+  # was born with: created before the template exists, every string field is
+  # `text` and sorting/aggregating fails (search answers 503). Empty disables
+  # the wait (no cluster, or one whose template is managed elsewhere); the
+  # agari-stack umbrella sets it to its elasticsearch chart's template.
+  waitForSearchTemplate: ""
+  waitForSearchTemplateSeconds: 600
 
 # ---------------------------------------------------------------------------
 # First administrator, created by the migration Job (idempotent)

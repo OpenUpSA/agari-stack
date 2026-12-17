@@ -17,18 +17,26 @@ merged in here rather than editing the file:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ $fullname }}-index-template
+  # A plain resource, not a helm.sh/hook. As a post-install hook it ran only
+  # after the Deployments were ready - long after the platform's migration Job
+  # (also a plain resource) had created `agari-samples` with Elasticsearch's
+  # default mapping, i.e. every string as `text`, which breaks sorting and
+  # aggregations (search answers 503). Created with the rest of the release, it
+  # runs as soon as the cluster answers, and the migration Job waits for the
+  # template (agari-platform `migrations.waitForSearchTemplate`).
+  #
+  # The revision in the name is the migrate Job's trick: Job specs are
+  # immutable, so a fixed name would make the next upgrade fail. Helm deletes
+  # the previous revision's Job; the TTL cleans up after rollbacks.
+  name: {{ $fullname }}-index-template-{{ .Release.Revision }}
   labels:
     {{- include "elasticsearch.labels" . | nindent 4 }}
     app.kubernetes.io/component: index-template
-  annotations:
-    # Post-install/upgrade hook: runs once the Deployment is ready, so the
-    # cluster normally already answers (the script retries anyway). It is
-    # deleted on success - check the settings instead of the Job.
-    helm.sh/hook: post-install,post-upgrade
-    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
   backoffLimit: 3
+  {{- with (.Values.indexDefaults.ttlSecondsAfterFinished | default 86400) }}
+  ttlSecondsAfterFinished: {{ . }}
+  {{- end }}
   template:
     metadata:
       # Deliberately *not* the service selector labels: the Job pod must not

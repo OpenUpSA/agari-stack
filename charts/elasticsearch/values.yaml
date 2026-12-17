@@ -56,6 +56,9 @@ indexDefaults:
   mappingFile: configs/agari-index-mapping.json
   numberOfShards: 1
   numberOfReplicas: 0
+  # The Job is a plain resource named after the release revision; keep the
+  # finished Job (and its logs) this long.
+  ttlSecondsAfterFinished: 86400
 
 # Optional extra ingress so you can poke at the REST API from a browser.
 ingress:

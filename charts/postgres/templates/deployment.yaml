@@ -52,9 +52,13 @@ spec:
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           {{- if .Values.probes.readiness.enabled }}
+          # Through a shell: Kubernetes does not expand `$(VAR)` in probe
+          # commands the way it does in `command`/`args`, so pg_isready got an
+          # empty user, fell back to the OS user and the server logged
+          # `FATAL: role "root" does not exist` on every probe.
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "$(POSTGRES_USER)", "-d", "$(POSTGRES_DB)"]
+              command: ["sh", "-c", 'exec pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
             initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
             periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
             timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
@@ -63,7 +67,7 @@ spec:
           {{- if .Values.probes.liveness.enabled }}
           livenessProbe:
             exec:
-              command: ["pg_isready", "-U", "$(POSTGRES_USER)", "-d", "$(POSTGRES_DB)"]
+              command: ["sh", "-c", 'exec pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
             initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
             periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
             timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
