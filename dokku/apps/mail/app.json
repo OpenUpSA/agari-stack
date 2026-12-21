@@ -1,0 +1,8 @@
+{
+  "formation": { "web": { "quantity": 1 } },
+  "healthchecks": {
+    "web": [
+      { "type": "startup", "name": "mailpit", "path": "/readyz", "port": 8025, "attempts": 10, "wait": 2 }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "formation": { "web": { "quantity": 1 } },
+  "healthchecks": {
+    "web": [
+      { "type": "startup", "name": "spa", "path": "/", "port": 3000, "attempts": 10, "wait": 3 }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "formation": {
+    "web": { "quantity": 1 },
+    "worker": { "quantity": 1 }
+  },
+  "scripts": {
+    "dokku": { "predeploy": "sh /app/dokku/predeploy.sh" }
+  },
+  "healthchecks": {
+    "web": [
+      {
+        "type": "startup",
+        "name": "api",
+        "command": ["curl", "-fsS", "http://localhost:8000/info/health"],
+        "attempts": 10,
+        "wait": 5
+      }
+    ]
+  }
+}

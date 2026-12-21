@@ -1,0 +1,10 @@
+# As charts/elasticsearch, except allow_mmap: off, so dokku10 keeps its default
+# vm.max_map_count.
+cluster.name: agari
+discovery.type: single-node
+network.host: 0.0.0.0
+http.port: 9200
+xpack.security.enabled: false
+xpack.ml.enabled: false
+bootstrap.memory_lock: false
+node.store.allow_mmap: false
